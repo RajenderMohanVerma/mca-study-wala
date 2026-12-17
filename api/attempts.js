@@ -7,7 +7,7 @@ module.exports=async(req,res)=>{try{
   const b=await auth.readBody(req);
   const total=Number(b.total),correct=Number(b.correct),wrong=Number(b.wrong),skipped=Number(b.skipped);
   if(!b.subjectCode||!(total>0))return auth.json(res,400,{error:'Invalid attempt data.'});
-  const score=Math.round((correct-wrong*0.25)*100)/100;
+  const score=correct; // 1 mark per question, no negative marking
   const accuracy=total?Math.round((correct/total)*1000)/10:0;
   const saved=await db.saveAttempt(user.id,{subjectCode:String(b.subjectCode),total,correct,wrong,skipped,score,accuracy,unitStats:b.unitStats||{},questionIds:Array.isArray(b.questionIds)?b.questionIds.slice(0,100):[]});
   return auth.json(res,201,{attempt:{...saved,score,accuracy}});

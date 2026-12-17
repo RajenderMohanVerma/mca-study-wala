@@ -317,7 +317,7 @@ function viewSearch(q) {
 function viewMockHome() {
   const totalMcq = Object.values(DATA.mcqCounts||{}).reduce((a,v)=>a+v,0);
   app.innerHTML = `${backLink('#/','home')}<h1>Mock Tests</h1>
-    <p class="muted">Real concept-based questions for every subject (${totalMcq} questions in total) • Exactly 1 minute per question • +1 for correct • −0.25 for wrong • instant result with unit-wise analysis and review. Retakes give fresh questions.</p>
+    <p class="muted">Real concept-based questions for every subject (${totalMcq} questions in total) • Exactly 1 minute per question • 1 mark per question • +1 for correct • 0 for wrong/skipped (no negative marking) • instant result with unit-wise analysis and review. Retakes give fresh questions.</p>
     ${USER?'':'<div class="error">You can take a mock test without login, but history is saved only for logged-in users. <a href="#/signup">Create a free account</a>.</div>'}
     ${[1,2,3].map(sem=>`<h2>Semester ${sem}</h2><div class="grid">${DATA.mockCodes.filter(code=>subjectByCode(code).sem===sem).map(code=>{const s=subjectByCode(code);
       return `<a class="card subject-card" href="#/mock/${code}"><span class="code">${code}</span><h3>${esc(s.name)}</h3><p class="muted">${DATA.mcqCounts[code]} questions in pool • 20 / 30 / 45 question tests</p></a>`;}).join('')}</div>`).join('')}`;
@@ -325,7 +325,7 @@ function viewMockHome() {
 function viewMockSetup(code) {
   const s=subjectByCode(code); if(!s||!(DATA.mcqCounts&&DATA.mcqCounts[code]))return viewNotFound();
   app.innerHTML = `${backLink('#/mock','mock tests')}<span class="code">${code}</span><h1>${esc(s.name)} — Mock Test</h1>
-    <div class="card"><p>Choose the number of questions. Time is exactly <strong>1 minute per question</strong>. Marking: <strong>+1</strong> correct, <strong>−0.25</strong> wrong, 0 for skipped.</p>
+    <div class="card"><p>Choose the number of questions. Time is exactly <strong>1 minute per question</strong>. Marking: <strong>1 mark per question</strong> — <strong>+1</strong> for correct, <strong>0</strong> for wrong or skipped. No negative marking.</p>
     <div class="row">${[20,30,45].map(n=>`<button class="btn" data-n="${n}">${n} Questions • ${n} Minutes</button>`).join('')}</div>
     <p class="muted">Questions are concept-based (definition, example, application). Retakes automatically avoid questions from your previous attempt and shuffle the option order, so you get a fresh set every time.</p></div>`;
   app.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>startTest(code, Number(b.dataset.n)));
@@ -406,7 +406,7 @@ async function submitTest(auto) {
     else {wrong++;unitStats[q.unit].wrong++;}
   });
   const total=t.questions.length;
-  const score=Math.round((correct-wrong*0.25)*100)/100;
+  const score=correct;
   const accuracy=Math.round(correct/total*1000)/10;
   const ids=t.questions.map(q=>q.id);
   localStorage.setItem('lastAttempt:'+t.code, JSON.stringify(ids));
@@ -420,7 +420,7 @@ async function submitTest(auto) {
   app.innerHTML = `${backLink('#/mock','mock tests')}<h1>${esc(s.name)} — Result</h1>
     ${auto?'<div class="error">Time up! Your test was submitted automatically.</div>':''}
     <div class="stats">
-      <div class="stat"><b>${score} / ${total}</b>Score (−0.25 marking)</div>
+      <div class="stat"><b>${score} / ${total}</b>Score (1 mark per question)</div>
       <div class="stat"><b>${accuracy}%</b>Accuracy</div>
       <div class="stat"><b>${correct}</b>Correct</div>
       <div class="stat"><b>${wrong}</b>Wrong</div>
@@ -435,7 +435,7 @@ async function submitTest(auto) {
     ${USER?'<a class="btn secondary" href="#/profile">View History</a>':''}</div>
     <h2>Answer Review</h2>
     ${t.questions.map((q,i)=>`<div class="card" style="margin:12px 0">
-      <p class="muted">Q${i+1} • Unit ${roman(q.unit)} • ${esc(q.topic)} • ${t.answers[i]===undefined?'Skipped':t.answers[i]===q.answer?'Correct (+1)':'Wrong (−0.25)'}</p>
+      <p class="muted">Q${i+1} • Unit ${roman(q.unit)} • ${esc(q.topic)} • ${t.answers[i]===undefined?'Skipped':t.answers[i]===q.answer?'Correct (+1)':'Wrong (0)'}</p>
       <strong>${esc(q.q)}</strong>
       ${q.options.map((o,j)=>`<div class="option ${j===q.answer?'correct':(t.answers[i]===j?'wrong':'')}">${'ABCD'[j]}. ${esc(o)}${j===q.answer?' ✓':''}</div>`).join('')}
       <p class="muted">${esc(q.explanation)}</p></div>`).join('')}`;
@@ -483,13 +483,31 @@ async function viewProfile() {
   app.innerHTML = `${backLink('#/','home')}<h1>${esc(USER.name)}</h1>
     <p class="muted">Username: <strong>@${esc(USER.username)}</strong>${USER.email?' • '+esc(USER.email):''}${USER.phone?' • '+esc(USER.phone):''}</p>
     <div class="stats"><div class="stat"><b>${attempts.length}</b>Mock Attempts</div>
+    <div class="stat"><b>${attempts.length?Math.round(attempts.reduce((x,a)=>x+a.correct/a.total*100,0)/attempts.length):0}%</b>Average Score</div>
+    <div class="stat"><b>${new Set(attempts.map(a=>a.subject_code)).size}</b>Subjects Attempted</div>
     <div class="stat"><b>${reads.length}</b>Topics Read</div><div class="stat"><b>${bookmarks.length}</b>Bookmarks</div></div>
     <section class="note-section"><h2>Mock Test History</h2>
-    ${attempts.length?`<table><tr><th>Date</th><th>Subject</th><th>Score</th><th>Accuracy</th><th>C / W / S</th></tr>
-      ${attempts.map(a=>`<tr><td>${new Date(a.created_at).toLocaleString()}</td><td>${esc(a.subject_code)} ${esc(subjectByCode(a.subject_code)?.name||'')}</td><td>${a.score} / ${a.total}</td><td>${a.accuracy}%</td><td>${a.correct} / ${a.wrong} / ${a.skipped}</td></tr>`).join('')}</table>`
+    <p class="muted">Your history is saved in your account — it stays here after logout/login and on any device. Score = correct answers (1 mark per question, no negative marking).</p>
+    ${attempts.length?`<div class="row" style="margin:10px 0"><label>Subject: <select id="histFilter"><option value="">All Subjects</option>${[...new Set(attempts.map(a=>a.subject_code))].map(c=>`<option value="${esc(c)}">${esc(c)} ${esc(subjectByCode(c)?.name||'')}</option>`).join('')}</select></label></div>
+      <div id="histList"></div>`
       :'<p class="muted">No mock attempts yet. <a href="#/mock">Take your first mock test</a>.</p>'}</section>
     <section class="note-section"><h2>Bookmarked Topics</h2>${bookmarks.length?`<ul>${bookmarks.map(k=>`<li>${linkFor(k)}</li>`).join('')}</ul>`:'<p class="muted">No bookmarks yet.</p>'}</section>
     <section class="note-section"><h2>Read Topics</h2>${reads.length?`<ul>${reads.slice(0,100).map(k=>`<li>${linkFor(k)}</li>`).join('')}</ul>`:'<p class="muted">No topics marked read yet.</p>'}</section>`;
+  if (attempts.length){ renderHistory(attempts,''); const f=document.getElementById('histFilter'); if(f) f.onchange=()=>renderHistory(attempts,f.value); }
+}
+
+function renderHistory(attempts, filterCode) {
+  const list = filterCode ? attempts.filter(a=>a.subject_code===filterCode) : attempts;
+  const el = document.getElementById('histList'); if(!el) return;
+  if(!list.length){ el.innerHTML='<p class="muted">No attempts for this subject yet.</p>'; return; }
+  const avg = Math.round(list.reduce((x,a)=>x+a.correct/a.total*100,0)/list.length);
+  el.innerHTML = `<p class="muted">${list.length} attempt(s) • Average score ${avg}%</p>` + list.map(a=>{
+    const units = a.unit_stats && typeof a.unit_stats==='object' ? Object.entries(a.unit_stats) : [];
+    return `<details class="card" style="margin:10px 0"><summary style="cursor:pointer"><strong>${esc(a.subject_code)} ${esc(subjectByCode(a.subject_code)?.name||'')}</strong> — ${a.correct} / ${a.total} (${a.accuracy}%) <span class="muted">• ${new Date(a.created_at).toLocaleString('en-IN')}</span></summary>
+      <p>Correct: <strong>${a.correct}</strong> • Wrong: <strong>${a.wrong}</strong> • Skipped: <strong>${a.skipped}</strong> • Accuracy: <strong>${a.accuracy}%</strong></p>
+      ${units.length?`<table><tr><th>Unit</th><th>Total</th><th>Correct</th><th>Wrong</th><th>Skipped</th></tr>${units.sort().map(([u,v])=>`<tr><td>Unit ${roman(Number(u))}</td><td>${v.total}</td><td>${v.correct}</td><td>${v.wrong}</td><td>${v.skipped}</td></tr>`).join('')}</table>`:''}
+      <p><a class="btn secondary" href="#/mock/${esc(a.subject_code)}">Retake This Subject</a></p></details>`;
+  }).join('');
 }
 function viewNotFound(){ app.innerHTML=`${backLink('#/','home')}<div class="card"><h1>Page Not Found</h1><p>The page you are looking for does not exist.</p></div>`; }
 
