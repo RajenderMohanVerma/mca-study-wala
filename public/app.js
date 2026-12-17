@@ -22,9 +22,29 @@ async function loadUser() {
 }
 function renderAuth() {
   const el = document.getElementById('authArea');
-  el.innerHTML = USER
-    ? `<a href="#/profile">${esc(USER.name.split(' ')[0])} (@${esc(USER.username)})</a> <button class="btn small secondary" id="logoutBtn">Logout</button>`
-    : `<a href="#/login">Login</a> <a class="btn small" href="#/signup">Sign Up</a>`;
+  if (USER) {
+    const initials = USER.name.trim().split(/\s+/).slice(0,2).map(w=>w[0].toUpperCase()).join('') || 'U';
+    const contact = USER.email || USER.phone || '';
+    el.innerHTML = `<div class="profile-menu">
+      <button class="avatar-btn" id="avatarBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Open profile menu" title="${esc(USER.name)} (@${esc(USER.username)})">${esc(initials)}</button>
+      <div class="profile-dropdown" id="profileDropdown" role="menu" hidden>
+        <div class="pd-head"><span class="pd-avatar">${esc(initials)}</span>
+          <div class="pd-id"><b>${esc(USER.name)}</b><small>@${esc(USER.username)}</small>${contact?`<small>${esc(contact)}</small>`:''}</div></div>
+        <a href="#/profile" role="menuitem"><span>▦</span>Dashboard</a>
+        <a href="#/profile" role="menuitem"><span>↺</span>My History</a>
+        <a href="#/bookmarks" role="menuitem"><span>★</span>Bookmarks</a>
+        <a href="#/profile" role="menuitem"><span>⚙</span>Settings / Profile</a>
+        <button type="button" id="logoutBtn" role="menuitem"><span>⏻</span>Logout</button>
+      </div></div>`;
+    const btn=document.getElementById('avatarBtn'), dd=document.getElementById('profileDropdown');
+    const close=()=>{ dd.hidden=true; btn.setAttribute('aria-expanded','false'); };
+    btn.onclick=e=>{ e.stopPropagation(); const open=dd.hidden; dd.hidden=!open; btn.setAttribute('aria-expanded',String(open)); };
+    dd.addEventListener('click',e=>{ if(e.target.closest('a')) close(); });
+    document.addEventListener('click',e=>{ if(!e.target.closest('.profile-menu')) close(); });
+    document.addEventListener('keydown',e=>{ if(e.key==='Escape') close(); });
+  } else {
+    el.innerHTML = `<a href="#/login">Login</a> <a class="btn small" href="#/signup">Sign Up</a>`;
+  }
   const b = document.getElementById('logoutBtn');
   if (b) b.onclick = async () => { await api('/api/logout',{method:'POST',body:'{}'}).catch(()=>{}); USER=null; PROGRESS={}; renderAuth(); location.hash='#/'; };
   const side = document.getElementById('sideAuth');
