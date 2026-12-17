@@ -819,7 +819,7 @@ function viewTopic(code, ui, ti) {
   loadNotes(code).then(()=>{
     if (location.hash!==hashAtStart) return;
     const el=document.getElementById('noteBody');
-    if (el) el.innerHTML=topicNotes(s, unit, topic, ui);
+    if (el) { el.innerHTML=topicNotes(s, unit, topic, ui); setupPolish(); }
   }).catch(()=>{
     const el=document.getElementById('noteBody');
     if (el && location.hash===hashAtStart) el.innerHTML='<div class="card"><p>Could not load notes. Please check your internet connection and refresh.</p></div>';
@@ -1026,56 +1026,222 @@ async function submitTest(auto) {
 }
 function viewAuth(mode) {
   const isSignup = mode==='signup';
-  app.innerHTML = `<form class="auth card" id="authForm"><h1>${isSignup?'Create Free Account':'Login'}</h1>
-    <div id="authMsg"></div>
-    ${isSignup?'<label>Full Name</label><input type="text" name="name" required autocomplete="name" placeholder="e.g. Rajender Mohan Verma">':''}
-    <label>${isSignup?'Gmail / Email or Phone Number':'Username, Email or Phone'}</label>
-    <input type="text" name="identifier" required autocomplete="username" placeholder="${isSignup?'you@gmail.com or 9876543210':'your username'}">
-    <label>Password</label><input type="password" name="password" required autocomplete="${isSignup?'new-password':'current-password'}" placeholder="Minimum 6 characters">
-    <p style="margin-top:18px"><button class="btn" type="submit" style="width:100%">${isSignup?'Sign Up':'Login'}</button></p>
-    <p class="muted">${isSignup?'Already have an account? <a href="#/login">Login</a>':'New here? <a href="#/signup">Create a free account</a>'}</p>
-    ${isSignup?'<p class="muted">A unique username will be generated automatically. Save it for login. Your mock history, read topics and bookmarks stay tied to your account.</p>':''}
-  </form>`;
-  document.getElementById('authForm').onsubmit = async e => {
+  if (USER && !isSignup) { location.hash='#/profile'; return; }
+  const perks = [
+    ['▤','A-to-Z Topic Notes','2,951 topics across 50 subjects — definition, example, diagram, exam focus.'],
+    ['◷','Timed Mock Tests','5,120 real MCQs, 1 minute per question, no negative marking, fresh retakes.'],
+    ['◎','Progress That Stays','Mock history, read topics and bookmarks saved in your account on any device.']];
+  app.innerHTML = `<div class="auth-wrap">
+    <section class="auth-side">
+      <img class="auth-logo" src="/logo.svg" alt="MCA Study Wala logo">
+      <h1>${isSignup?'Start learning MCA,<br><em>free forever.</em>':'Welcome back to<br><em>MCA Study Wala</em>'}</h1>
+      <p class="auth-sub">${isSignup?'One free account for notes, PYQs, mock tests and your saved progress.':'Login to continue your notes, mock tests and saved history.'}</p>
+      <div class="auth-perks">${perks.map(p=>`<div class="auth-perk"><span>${p[0]}</span><div><b>${p[1]}</b><small>${p[2]}</small></div></div>`).join('')}</div>
+    </section>
+    <form class="auth-card" id="authForm" novalidate>
+      <div class="auth-tabs" role="tablist">
+        <a href="#/login" class="${isSignup?'':'active'}">Login</a>
+        <a href="#/signup" class="${isSignup?'active':''}">Sign Up</a>
+      </div>
+      <h2>${isSignup?'Create your free account':'Login to your account'}</h2>
+      <p class="muted auth-hint">${isSignup?'A unique username is generated automatically when you register — save it for next login.':'Use your username, Gmail/email or phone number with your password.'}</p>
+      <div id="authMsg" aria-live="polite"></div>
+      ${isSignup?`<div class="field"><label for="f-name">Full Name</label>
+        <input id="f-name" type="text" name="name" required autocomplete="name" placeholder="e.g. Rajender Mohan Verma">
+        <small class="field-err" data-err="name"></small></div>`:''}
+      <div class="field"><label for="f-id">${isSignup?'Gmail / Email or Phone Number':'Username, Email or Phone'}</label>
+        <input id="f-id" type="text" name="identifier" required autocomplete="username" autocapitalize="none"
+          placeholder="${isSignup?'you@gmail.com or 9876543210':'e.g. rajender123 or you@gmail.com'}">
+        <small class="field-err" data-err="identifier"></small></div>
+      <div class="field"><label for="f-pass">Password</label>
+        <div class="pass-wrap">
+          <input id="f-pass" type="password" name="password" required autocomplete="${isSignup?'new-password':'current-password'}" placeholder="${isSignup?'Minimum 6 characters':'Your password'}">
+          <button type="button" class="pass-toggle" id="passToggle" aria-label="Show password">Show</button>
+        </div>
+        ${isSignup?'<div class="pass-meter"><i id="passBar"></i></div><small class="muted" id="passHint">Use at least 6 characters.</small>':''}
+        <small class="field-err" data-err="password"></small></div>
+      <button class="btn auth-submit" type="submit" id="authSubmit">${isSignup?'Create Free Account':'Login'} →</button>
+      <p class="auth-switch">${isSignup?'Already have an account? <a href="#/login">Login</a>':'New to MCA Study Wala? <a href="#/signup">Create a free account</a>'}</p>
+      <p class="auth-note">🔒 Your password is stored securely (hashed) — never in plain text. Login stays active for 30 days on this device.</p>
+    </form>
+  </div>`;
+  const form = document.getElementById('authForm');
+  const pass = document.getElementById('f-pass');
+  const toggle = document.getElementById('passToggle');
+  toggle.onclick = () => {
+    const show = pass.type==='password';
+    pass.type = show ? 'text' : 'password';
+    toggle.textContent = show ? 'Hide' : 'Show';
+    toggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    pass.focus();
+  };
+  if (isSignup) pass.oninput = () => {
+    const v = pass.value;
+    let score = 0;
+    if (v.length>=6) score++; if (v.length>=10) score++;
+    if (/[a-z]/.test(v) && /[A-Z]/.test(v)) score++;
+    if (/\d/.test(v)) score++; if (/[^A-Za-z0-9]/.test(v)) score++;
+    const bar = document.getElementById('passBar'), hint = document.getElementById('passHint');
+    const labels = ['Too short','Weak','Okay','Good','Strong','Very strong'];
+    const colors = ['#dc2626','#dc2626','#e08a1e','#2f8d46','#14532d','#14532d'];
+    bar.style.width = (v ? Math.max(12, score/5*100) : 0) + '%';
+    bar.style.background = colors[score];
+    hint.textContent = v ? labels[score] + (v.length<6 ? ' — minimum 6 characters.' : '') : 'Use at least 6 characters.';
+  };
+  const setErr = (name, text) => {
+    const el = form.querySelector(`[data-err="${name}"]`);
+    if (el) el.textContent = text || '';
+    const input = form.elements[name];
+    if (input) input.classList.toggle('invalid', !!text);
+  };
+  form.onsubmit = async e => {
     e.preventDefault();
-    const fd=new FormData(e.target), msg=document.getElementById('authMsg');
+    const fd = new FormData(form), msg = document.getElementById('authMsg');
+    const name = String(fd.get('name')||'').trim();
+    const identifier = String(fd.get('identifier')||'').trim();
+    const password = String(fd.get('password')||'');
+    let ok = true;
+    if (isSignup) {
+      const bad = name.length<2; setErr('name', bad?'Please enter your full name.':''); ok = ok && !bad;
+      const idOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier) || /^[+0-9][0-9\s-]{7,14}$/.test(identifier);
+      setErr('identifier', idOk?'':'Enter a valid Gmail/email address or phone number.'); ok = ok && idOk;
+      const pBad = password.length<6; setErr('password', pBad?'Password must be at least 6 characters.':''); ok = ok && !pBad;
+    } else {
+      setErr('identifier', identifier?'':'Enter your username, email or phone.'); ok = ok && !!identifier;
+      setErr('password', password?'':'Enter your password.'); ok = ok && !!password;
+    }
+    if (!ok) { msg.innerHTML=''; return; }
+    const btn = document.getElementById('authSubmit');
+    btn.disabled = true; btn.textContent = isSignup ? 'Creating account…' : 'Logging in…';
+    msg.innerHTML='';
     try {
       const data = isSignup
-        ? await api('/api/signup',{method:'POST',body:JSON.stringify({name:fd.get('name'),identifier:fd.get('identifier'),password:fd.get('password')})})
-        : await api('/api/login',{method:'POST',body:JSON.stringify({login:fd.get('identifier'),password:fd.get('password')})});
+        ? await api('/api/signup',{method:'POST',body:JSON.stringify({name,identifier,password})})
+        : await api('/api/login',{method:'POST',body:JSON.stringify({login:identifier,password})});
       USER=data.user; renderAuth(); await loadUser();
       if (isSignup) {
-        app.innerHTML=`<div class="card auth"><div class="success">Account created successfully!</div>
-          <h2>Your Username</h2><p style="font-size:26px;font-weight:800">${esc(data.username)}</p>
-          <p>Save this username. You can login with username + password (email/phone also works).</p>
-          <a class="btn" href="#/">Start Studying</a></div>`;
+        app.innerHTML=`<div class="auth-wrap single"><div class="auth-card center">
+          <img class="auth-logo" src="/logo.svg" alt="MCA Study Wala logo">
+          <div class="success">🎉 Account created successfully!</div>
+          <h2>Your Username</h2>
+          <p class="username-big" id="newUsername">@${esc(data.username)}</p>
+          <button class="btn secondary small" id="copyUser" type="button">Copy Username</button>
+          <p class="muted">Save this username. Next time you can login with <strong>username + password</strong> — your email/phone also works. Your mock history, read topics and bookmarks stay tied to this account.</p>
+          <p><a class="btn" href="#/profile">Go to My Dashboard →</a></p>
+          <p><a href="#/">Start Studying</a></p></div></div>`;
+        document.getElementById('copyUser').onclick = async ev => {
+          try { await navigator.clipboard.writeText(data.username); ev.target.textContent='Copied ✓'; }
+          catch { ev.target.textContent='Copy failed — note it manually'; }
+        };
       } else location.hash='#/profile';
-    } catch(err){ msg.innerHTML=`<div class="error">${esc(err.message)}</div>`; }
+    } catch(err){
+      btn.disabled=false; btn.textContent = isSignup ? 'Create Free Account →' : 'Login →';
+      const friendly = /invalid login/i.test(err.message)
+        ? 'Invalid login details. Check your username/email/phone and password, then try again.'
+        : err.message;
+      msg.innerHTML=`<div class="error">⚠ ${esc(friendly)}</div>`;
+    }
   };
+  const first = form.querySelector('input'); if (first) first.focus({preventScroll:true});
 }
 async function viewProfile() {
   if (!USER) { location.hash='#/login'; return; }
-  app.innerHTML='<div class="card">Loading your history…</div>';
+  app.innerHTML='<div class="card dash-loading">Loading your dashboard…</div>';
   let attempts=[];
   try { attempts=(await api('/api/attempts')).attempts; } catch(e){ app.innerHTML=`<div class="error">${esc(e.message)}</div>`; return; }
-  const bookmarks=Object.keys(PROGRESS).filter(k=>k.startsWith('bookmark:'));
-  const reads=Object.keys(PROGRESS).filter(k=>k.startsWith('read:'));
-  const linkFor=key=>{const [,code,ui,ti]=key.split(':');const s=subjectByCode(code);
-    const t=s&&s.units[ui]&&s.units[ui].topics[ti];return t?`<a href="#/topic/${code}/${ui}/${ti}">${esc(t.t)}</a> <span class="muted">(${code})</span>`:esc(key);};
-  app.innerHTML = `${backLink('#/','home')}<h1>${esc(USER.name)}</h1>
-    <p class="muted">Username: <strong>@${esc(USER.username)}</strong>${USER.email?' • '+esc(USER.email):''}${USER.phone?' • '+esc(USER.phone):''}</p>
-    <div class="stats"><div class="stat"><b>${attempts.length}</b>Mock Attempts</div>
-    <div class="stat"><b>${attempts.length?Math.round(attempts.reduce((x,a)=>x+a.correct/a.total*100,0)/attempts.length):0}%</b>Average Score</div>
-    <div class="stat"><b>${new Set(attempts.map(a=>a.subject_code)).size}</b>Subjects Attempted</div>
-    <div class="stat"><b>${reads.length}</b>Topics Read</div><div class="stat"><b>${bookmarks.length}</b>Bookmarks</div></div>
-    <section class="note-section"><h2>Mock Test History</h2>
-    <p class="muted">Your history is saved in your account — it stays here after logout/login and on any device. Score = correct answers (1 mark per question, no negative marking).</p>
-    ${attempts.length?`<div class="row" style="margin:10px 0"><label>Subject: <select id="histFilter"><option value="">All Subjects</option>${[...new Set(attempts.map(a=>a.subject_code))].map(c=>`<option value="${esc(c)}">${esc(c)} ${esc(subjectByCode(c)?.name||'')}</option>`).join('')}</select></label></div>
-      <div id="histList"></div>`
-      :'<p class="muted">No mock attempts yet. <a href="#/mock">Take your first mock test</a>.</p>'}</section>
-    <section class="note-section"><h2>Bookmarked Topics</h2>${bookmarks.length?`<ul>${bookmarks.map(k=>`<li>${linkFor(k)}</li>`).join('')}</ul>`:'<p class="muted">No bookmarks yet.</p>'}</section>
-    <section class="note-section"><h2>Read Topics</h2>${reads.length?`<ul>${reads.slice(0,100).map(k=>`<li>${linkFor(k)}</li>`).join('')}</ul>`:'<p class="muted">No topics marked read yet.</p>'}</section>`;
+  const entries = Object.entries(PROGRESS)
+    .sort((a,b)=>String(b[1].updated_at||'').localeCompare(String(a[1].updated_at||'')));
+  const bookmarks = entries.filter(([k])=>k.startsWith('bookmark:')).map(([k])=>k);
+  const reads = entries.filter(([k])=>k.startsWith('read:')).map(([k])=>k);
+  const totalTopics = DATA.subjects.reduce((a,s)=>a+topicCount(s),0);
+  const avg = attempts.length ? Math.round(attempts.reduce((x,a)=>x+a.correct/a.total*100,0)/attempts.length) : 0;
+  const best = attempts.length ? Math.max(...attempts.map(a=>Math.round(a.correct/a.total*100))) : 0;
+  const subjectsAttempted = new Set(attempts.map(a=>a.subject_code)).size;
+  const readPct = totalTopics ? Math.min(100, Math.round(reads.length/totalTopics*100)) : 0;
+  const initials = USER.name.replace(/[^A-Za-z ]/g,'').split(' ').filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase() || 'M';
+  const topicInfo = key => { const [,code,ui,ti]=key.split(':'); const s=subjectByCode(code);
+    const t=s&&s.units[ui]&&s.units[ui].topics[ti];
+    return t ? {code, ui, ti, s, t} : null; };
+  const topicRow = key => { const info=topicInfo(key); if(!info) return '';
+    return `<a class="dash-topic" href="#/topic/${info.code}/${info.ui}/${info.ti}">
+      <span class="dash-topic-ico" style="background:${paletteFor(info.code)}">${initialsFor(info.s.name)}</span>
+      <span class="dash-topic-main"><b>${esc(info.t.t)}</b><small>${esc(info.s.name)} • Unit ${roman(Number(info.ui)+1)}</small></span>
+      <span class="dash-topic-go">→</span></a>`; };
+  const continueKeys = [...new Set([...reads, ...bookmarks])].slice(0,5);
+  const subjectStats = [...attempts.reduce((m,a)=>{
+      const cur = m.get(a.subject_code) || {code:a.subject_code, n:0, pct:0, best:0};
+      const pct = a.correct/a.total*100;
+      cur.n++; cur.pct+=pct; cur.best=Math.max(cur.best,Math.round(pct));
+      m.set(a.subject_code,cur); return m;
+    }, new Map()).values()].sort((a,b)=>b.n-a.n);
+  const statCard = (ico, value, label, sub='') =>
+    `<div class="dash-stat"><span class="dash-stat-ico">${ico}</span><b>${value}</b><span>${label}</span>${sub?`<small>${sub}</small>`:''}</div>`;
+  app.innerHTML = `
+  <section class="dash-head">
+    <div class="dash-avatar">${esc(initials)}</div>
+    <div class="dash-head-main">
+      <p class="dash-eyebrow">My Dashboard</p>
+      <h1>Namaste, ${esc(USER.name.split(' ')[0])}! 👋</h1>
+      <p class="dash-id"><strong>@${esc(USER.username)}</strong>${USER.email?' • '+esc(USER.email):''}${USER.phone?' • '+esc(USER.phone):''}</p>
+    </div>
+    <div class="dash-head-actions">
+      <a class="btn" href="#/mock">◷ Take a Mock Test</a>
+      <a class="btn secondary" href="#/">Continue Studying</a>
+    </div>
+  </section>
+  <div class="dash-stats">
+    ${statCard('◷', attempts.length, 'Mock Attempts', subjectsAttempted?`across ${subjectsAttempted} subject${subjectsAttempted>1?'s':''}`:'')}
+    ${statCard('◎', avg+'%', 'Average Score', attempts.length?`best ${best}%`:'')}
+    ${statCard('▤', reads.length, 'Topics Read', `of ${totalTopics.toLocaleString('en-IN')} topics`)}
+    ${statCard('★', bookmarks.length, 'Bookmarks')}
+  </div>
+  <section class="dash-card">
+    <div class="dash-card-head"><h2>📈 Your Progress</h2><span class="code">${readPct}% of syllabus read</span></div>
+    <div class="progress-bar"><i style="width:${readPct}%"></i></div>
+    <p class="muted">${reads.length?`You have read ${reads.length} topic${reads.length>1?'s':''}. Keep going — one topic a day finishes a unit fast.`:'Mark topics as read while studying and your progress will show here.'}</p>
+    <div class="quick-links">
+      <a href="#/"><span>▦</span>All Subjects</a>
+      <a href="#/pyq"><span>▤</span>PYQs</a>
+      <a href="#/mock"><span>◷</span>Mock Tests</a>
+      <a href="#/search?q=deadlock"><span>⌕</span>Search Topics</a>
+    </div>
+  </section>
+  ${continueKeys.length?`<section class="dash-card">
+    <div class="dash-card-head"><h2>▶ Continue Reading</h2></div>
+    <div class="dash-topics">${continueKeys.map(topicRow).join('')}</div>
+  </section>`:''}
+  ${subjectStats.length?`<section class="dash-card">
+    <div class="dash-card-head"><h2>🎯 Subject-wise Mock Performance</h2></div>
+    <div class="subj-stats">${subjectStats.map(x=>{const s=subjectByCode(x.code);const a=Math.round(x.pct/x.n);
+      return `<a class="subj-stat" href="#/mock/${esc(x.code)}">
+        <span class="dash-topic-ico" style="background:${paletteFor(x.code)}">${s?initialsFor(s.name):'?'}</span>
+        <span class="subj-stat-main"><b>${esc(s?s.name:x.code)}</b><small>${x.n} attempt${x.n>1?'s':''} • best ${x.best}%</small>
+        <span class="mini-bar"><i style="width:${a}%"></i></span></span>
+        <strong class="subj-stat-avg">${a}%</strong></a>`;}).join('')}</div>
+  </section>`:''}
+  <section class="dash-card">
+    <div class="dash-card-head"><h2>🕘 Mock Test History</h2>
+      ${attempts.length?`<label class="hist-filter">Subject
+        <select id="histFilter"><option value="">All Subjects</option>${[...new Set(attempts.map(a=>a.subject_code))].map(c=>`<option value="${esc(c)}">${esc(c)} ${esc(subjectByCode(c)?.name||'')}</option>`).join('')}</select></label>`:''}
+    </div>
+    <p class="muted">Saved in your account — it stays here after logout/login and on any device. Score = correct answers (1 mark per question, no negative marking).</p>
+    ${attempts.length?'<div id="histList"></div>'
+      :`<div class="dash-empty"><p>No mock attempts yet.</p><a class="btn" href="#/mock">Take Your First Mock Test →</a></div>`}
+  </section>
+  <div class="dash-two">
+    <section class="dash-card">
+      <div class="dash-card-head"><h2>★ Bookmarked Topics</h2><span class="code">${bookmarks.length}</span></div>
+      ${bookmarks.length?`<div class="dash-topics">${bookmarks.slice(0,20).map(topicRow).join('')}</div>`
+        :'<p class="muted">No bookmarks yet. Tap ☆ Bookmark on any topic to save it here.</p>'}
+    </section>
+    <section class="dash-card">
+      <div class="dash-card-head"><h2>✓ Recently Read</h2><span class="code">${reads.length}</span></div>
+      ${reads.length?`<div class="dash-topics">${reads.slice(0,20).map(topicRow).join('')}</div>`
+        :'<p class="muted">No topics marked read yet.</p>'}
+    </section>
+  </div>`;
   if (attempts.length){ renderHistory(attempts,''); const f=document.getElementById('histFilter'); if(f) f.onchange=()=>renderHistory(attempts,f.value); }
+  window.scrollTo(0,0);
 }
 
 function renderHistory(attempts, filterCode) {
@@ -1084,34 +1250,114 @@ function renderHistory(attempts, filterCode) {
   if(!list.length){ el.innerHTML='<p class="muted">No attempts for this subject yet.</p>'; return; }
   const avg = Math.round(list.reduce((x,a)=>x+a.correct/a.total*100,0)/list.length);
   el.innerHTML = `<p class="muted">${list.length} attempt(s) • Average score ${avg}%</p>` + list.map(a=>{
+    const s = subjectByCode(a.subject_code);
+    const pct = Math.round(a.correct/a.total*100);
     const units = a.unit_stats && typeof a.unit_stats==='object' ? Object.entries(a.unit_stats) : [];
-    return `<details class="card" style="margin:10px 0"><summary style="cursor:pointer"><strong>${esc(a.subject_code)} ${esc(subjectByCode(a.subject_code)?.name||'')}</strong> — ${a.correct} / ${a.total} (${a.accuracy}%) <span class="muted">• ${new Date(a.created_at).toLocaleString('en-IN')}</span></summary>
-      <p>Correct: <strong>${a.correct}</strong> • Wrong: <strong>${a.wrong}</strong> • Skipped: <strong>${a.skipped}</strong> • Accuracy: <strong>${a.accuracy}%</strong></p>
-      ${units.length?`<table><tr><th>Unit</th><th>Total</th><th>Correct</th><th>Wrong</th><th>Skipped</th></tr>${units.sort().map(([u,v])=>`<tr><td>Unit ${roman(Number(u))}</td><td>${v.total}</td><td>${v.correct}</td><td>${v.wrong}</td><td>${v.skipped}</td></tr>`).join('')}</table>`:''}
-      <p><a class="btn secondary" href="#/mock/${esc(a.subject_code)}">Retake This Subject</a></p></details>`;
+    return `<details class="attempt-card">
+      <summary>
+        <span class="dash-topic-ico" style="background:${paletteFor(a.subject_code)}">${s?initialsFor(s.name):'?'}</span>
+        <span class="attempt-main"><b>${esc(s?s.name:a.subject_code)}</b>
+          <small>${esc(a.subject_code)} • ${new Date(a.created_at).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</small></span>
+        <span class="attempt-score"><b>${a.correct}/${a.total}</b><small>${pct}%</small></span>
+      </summary>
+      <div class="attempt-body">
+        <div class="attempt-nums">
+          <span class="num ok"><b>${a.correct}</b>Correct</span>
+          <span class="num bad"><b>${a.wrong}</b>Wrong</span>
+          <span class="num skip"><b>${a.skipped}</b>Skipped</span>
+          <span class="num"><b>${a.accuracy}%</b>Accuracy</span>
+        </div>
+        <div class="progress-bar small"><i style="width:${pct}%"></i></div>
+        ${units.length?`<div class="table-wrap"><table><tr><th>Unit</th><th>Total</th><th>Correct</th><th>Wrong</th><th>Skipped</th></tr>${units.sort().map(([u,v])=>`<tr><td>Unit ${roman(Number(u))}</td><td>${v.total}</td><td>${v.correct}</td><td>${v.wrong}</td><td>${v.skipped}</td></tr>`).join('')}</table></div>`:''}
+        <p><a class="btn secondary small" href="#/mock/${esc(a.subject_code)}">Retake This Subject →</a></p>
+      </div></details>`;
   }).join('');
 }
 function viewNotFound(){ app.innerHTML=`${backLink('#/','home')}<div class="card"><h1>Page Not Found</h1><p>The page you are looking for does not exist.</p></div>`; }
 
+/* ---------- animations & interactive polish ---------- */
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let revealObserver = null;
+function animateCounters(scope) {
+  if (reduceMotion) return;
+  scope.querySelectorAll('.hero-stats b, .dash-stat b').forEach(el => {
+    const raw = el.textContent.trim();
+    const target = parseInt(raw.replace(/[^0-9]/g,''), 10);
+    if (!target || target < 5) return;
+    const suffix = raw.replace(/[0-9,]/g,'');
+    const dur = 900, t0 = performance.now();
+    const tick = now => {
+      const p = Math.min(1, (now-t0)/dur), eased = 1-Math.pow(1-p,3);
+      el.textContent = Math.round(target*eased).toLocaleString('en-IN') + suffix;
+      if (p < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+function setupPolish() {
+  // marquee strip on home, right below hero
+  const hero = app.querySelector('.hero');
+  if (hero && DATA && !app.querySelector('.marquee')) {
+    const names = DATA.subjects.filter(s=>s.sem===1).map(s=>s.name)
+      .concat(['Previous Year Questions','Mock Tests','A-to-Z Notes','No Negative Marking','Free Forever']);
+    const items = names.map(n=>`<span>✦ ${esc(n)}</span>`).join('');
+    const bar = document.createElement('div');
+    bar.className = 'marquee'; bar.setAttribute('aria-hidden','true');
+    bar.innerHTML = `<div class="marquee-track">${items}${items}</div>`;
+    hero.after(bar);
+  }
+  // scroll-reveal for sections & cards
+  const targets = app.querySelectorAll('.section, .course-card, .cat-tile, .feature, .note-section, .dash-card, .dash-stat, .auth-perk, .topic-list li');
+  if (reduceMotion || !('IntersectionObserver' in window)) {
+    targets.forEach(el=>el.classList.add('revealed'));
+  } else {
+    if (revealObserver) revealObserver.disconnect();
+    revealObserver = new IntersectionObserver(entries => {
+      entries.forEach((en,i) => {
+        if (en.isIntersecting) {
+          en.target.style.transitionDelay = Math.min(i*45, 270) + 'ms';
+          en.target.classList.add('revealed');
+          revealObserver.unobserve(en.target);
+        }
+      });
+    }, {threshold: .06, rootMargin: '0px 0px -24px 0px'});
+    targets.forEach(el => { el.classList.add('reveal'); revealObserver.observe(el); });
+  }
+  animateCounters(app);
+}
+// back-to-top button
+(function(){
+  const b = document.createElement('button');
+  b.id = 'toTop'; b.type = 'button'; b.textContent = '↑';
+  b.setAttribute('aria-label','Back to top');
+  document.body.appendChild(b);
+  b.onclick = () => window.scrollTo({top:0, behavior: reduceMotion ? 'auto' : 'smooth'});
+  let ticking = false;
+  window.addEventListener('scroll', () => {
+    if (ticking) return; ticking = true;
+    requestAnimationFrame(() => { b.classList.toggle('show', window.scrollY > 600); ticking = false; });
+  }, {passive:true});
+})();
 function router() {
   clearInterval(timerId);
   const hash = location.hash || '#/';
   const [pathPart, queryPart] = hash.slice(1).split('?');
   const parts = pathPart.split('/').filter(Boolean);
   const query = new URLSearchParams(queryPart||'');
-  if (!parts.length) return viewHome();
-  if (parts[0]==='subject' && parts[1]) return viewSubject(parts[1]);
-  if (parts[0]==='topic') return viewTopic(parts[1], Number(parts[2]), Number(parts[3]));
-  if (parts[0]==='pyq' && !parts[1]) return viewPyqHome();
-  if (parts[0]==='pyq' && parts[2]===undefined) return viewPyqList(parts[1]);
-  if (parts[0]==='pyq') return viewPyq(parts[1], Number(parts[2]));
-  if (parts[0]==='mock' && !parts[1]) return viewMockHome();
-  if (parts[0]==='mock') return viewMockSetup(parts[1]);
-  if (parts[0]==='search') return viewSearch(query.get('q')||'');
-  if (parts[0]==='login') return viewAuth('login');
-  if (parts[0]==='signup') return viewAuth('signup');
-  if (parts[0]==='profile') return viewProfile();
-  return viewNotFound();
+  if (!parts.length) viewHome();
+  else if (parts[0]==='subject' && parts[1]) viewSubject(parts[1]);
+  else if (parts[0]==='topic') { const r=viewTopic(parts[1], Number(parts[2]), Number(parts[3])); if (r&&r.then) { r.then(setupPolish); return; } }
+  else if (parts[0]==='pyq' && !parts[1]) viewPyqHome();
+  else if (parts[0]==='pyq' && parts[2]===undefined) viewPyqList(parts[1]);
+  else if (parts[0]==='pyq') viewPyq(parts[1], Number(parts[2]));
+  else if (parts[0]==='mock' && !parts[1]) viewMockHome();
+  else if (parts[0]==='mock') viewMockSetup(parts[1]);
+  else if (parts[0]==='search') viewSearch(query.get('q')||'');
+  else if (parts[0]==='login') viewAuth('login');
+  else if (parts[0]==='signup') viewAuth('signup');
+  else if (parts[0]==='profile') { viewProfile().then(setupPolish); return; }
+  else viewNotFound();
+  setupPolish();
 }
 window.addEventListener('hashchange', router);
 (async function init(){
