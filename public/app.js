@@ -226,12 +226,12 @@ function viewHome() {
 function viewSubject(code) {
   const s = subjectByCode(code);
   if (!s) return viewNotFound();
-  const hasPyq = DATA.pyqs[code], hasMock = DATA.mcqs[code];
+  const hasPyq = DATA.pyqs[code], hasMock = DATA.mcqCounts && DATA.mcqCounts[code];
   app.innerHTML = `${backLink('#/','all subjects')}
     <span class="code">${s.code}</span><h1>${esc(s.name)}</h1>
     <p class="muted">Semester ${s.sem} • ${topicCount(s)} topics • Tap any topic for complete A-to-Z notes.</p>
     <div class="row">${hasPyq?`<a class="btn" href="#/pyq/${code}">PYQs with Answers (${hasPyq.length})</a>`:''}
-    ${hasMock?`<a class="btn secondary" href="#/mock/${code}">Mock Test (${hasMock.length} question pool)</a>`:''}</div>
+    ${hasMock?`<a class="btn secondary" href="#/mock/${code}">Mock Test (${hasMock} question pool)</a>`:''}</div>
     ${s.units.map((u,ui)=>`<section class="unit"><h2>Unit ${roman(u.n)}</h2>
       <ul class="topic-list">${u.topics.map((t,ti)=>`<li><a href="#/topic/${code}/${ui}/${ti}">${esc(t.t)}${PROGRESS[`read:${code}:${ui}:${ti}`]?' ✓':''}${PROGRESS[`bookmark:${code}:${ui}:${ti}`]?' ★':''}</a></li>`).join('')}</ul></section>`).join('')}`;
 }
@@ -323,28 +323,50 @@ function viewSearch(q) {
       <a href="${r.href}" style="font-weight:700"> ${esc(r.title)}</a><div class="muted">${esc(r.sub)}</div></div>`).join('') || '<div class="card">No results. Try a shorter keyword like "TCP", "semaphore" or "graph".</div>'}`;
 }
 function viewMockHome() {
+  const totalMcq = Object.values(DATA.mcqCounts||{}).reduce((a,v)=>a+v,0);
   app.innerHTML = `${backLink('#/','home')}<h1>Mock Tests</h1>
-    <p class="muted">Exactly 1 minute per question • +1 for correct • −0.25 for wrong • instant result with unit-wise analysis and review.</p>
+    <p class="muted">Real concept-based questions for every subject (${totalMcq} questions in total) • Exactly 1 minute per question • +1 for correct • −0.25 for wrong • instant result with unit-wise analysis and review. Retakes give fresh questions.</p>
     ${USER?'':'<div class="error">You can take a mock test without login, but history is saved only for logged-in users. <a href="#/signup">Create a free account</a>.</div>'}
-    <div class="grid">${DATA.mockCodes.map(code=>{const s=subjectByCode(code);
-      return `<a class="card subject-card" href="#/mock/${code}"><span class="code">${code}</span><h3>${esc(s.name)}</h3><p class="muted">${DATA.mcqs[code].length} questions in pool • 20 / 30 / 45 question tests</p></a>`;}).join('')}</div>`;
+    ${[1,2,3].map(sem=>`<h2>Semester ${sem}</h2><div class="grid">${DATA.mockCodes.filter(code=>subjectByCode(code).sem===sem).map(code=>{const s=subjectByCode(code);
+      return `<a class="card subject-card" href="#/mock/${code}"><span class="code">${code}</span><h3>${esc(s.name)}</h3><p class="muted">${DATA.mcqCounts[code]} questions in pool • 20 / 30 / 45 question tests</p></a>`;}).join('')}</div>`).join('')}`;
 }
 function viewMockSetup(code) {
-  const s=subjectByCode(code); if(!s||!DATA.mcqs[code])return viewNotFound();
+  const s=subjectByCode(code); if(!s||!(DATA.mcqCounts&&DATA.mcqCounts[code]))return viewNotFound();
   app.innerHTML = `${backLink('#/mock','mock tests')}<span class="code">${code}</span><h1>${esc(s.name)} — Mock Test</h1>
     <div class="card"><p>Choose the number of questions. Time is exactly <strong>1 minute per question</strong>. Marking: <strong>+1</strong> correct, <strong>−0.25</strong> wrong, 0 for skipped.</p>
     <div class="row">${[20,30,45].map(n=>`<button class="btn" data-n="${n}">${n} Questions • ${n} Minutes</button>`).join('')}</div>
-    <p class="muted">Retakes automatically avoid questions from your previous attempt of this subject.</p></div>`;
+    <p class="muted">Questions are concept-based (definition, example, application). Retakes automatically avoid questions from your previous attempt and shuffle the option order, so you get a fresh set every time.</p></div>`;
   app.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>startTest(code, Number(b.dataset.n)));
 }
 function shuffled(arr){const a=arr.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
-function startTest(code, count) {
-  const pool = DATA.mcqs[code].map((q,i)=>({...q,id:i}));
+let MCQDATA = null;
+async function loadMcqs() {
+  if (!MCQDATA) MCQDATA = await (await fetch('/mcqs.json')).json();
+  return MCQDATA;
+}
+async function startTest(code, count) {
+  app.innerHTML = '<div class="card">Loading questions…</div>';
+  let pool;
+  try { pool = (await loadMcqs())[code].map((q,i)=>({...q,id:i})); }
+  catch(e) { app.innerHTML = '<div class="card"><h1>Could not load questions</h1><p>Please check your internet connection and try again.</p></div>'; return; }
   let prevIds = [];
   try { prevIds = JSON.parse(localStorage.getItem('lastAttempt:'+code) || '[]'); } catch {}
+  if (USER) {
+    try {
+      const attempts = (await api('/api/attempts')).attempts;
+      const last = attempts.find(a=>a.subject_code===code && a.question_ids);
+      if (last) {
+        const ids = typeof last.question_ids==='string' ? JSON.parse(last.question_ids) : last.question_ids;
+        if (Array.isArray(ids) && ids.length) prevIds = ids;
+      }
+    } catch {}
+  }
   let fresh = shuffled(pool.filter(q=>!prevIds.includes(q.id)));
   if (fresh.length < count) fresh = fresh.concat(shuffled(pool.filter(q=>prevIds.includes(q.id))));
-  const questions = fresh.slice(0,count);
+  const questions = fresh.slice(0,count).map(q=>{
+    const order = shuffled(q.options.map((_,i)=>i));
+    return {...q, options: order.map(i=>q.options[i]), answer: order.indexOf(q.answer)};
+  });
   testState = {code, questions, answers:{}, marked:{}, current:0, secondsLeft:count*60, startedAt:Date.now()};
   renderTest();
   clearInterval(timerId);

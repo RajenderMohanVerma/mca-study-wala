@@ -13,7 +13,7 @@
 ![Subjects](https://img.shields.io/badge/Subjects-50-16a34a?style=flat-square)
 ![Topics](https://img.shields.io/badge/Topics-2%2C951-16a34a?style=flat-square)
 ![PYQs](https://img.shields.io/badge/PYQs-164-16a34a?style=flat-square)
-![MCQs](https://img.shields.io/badge/Mock_MCQs-660-16a34a?style=flat-square)
+![MCQs](https://img.shields.io/badge/Mock_MCQs-5120-16a34a?style=flat-square)
 ![Node](https://img.shields.io/badge/Node-%3E%3D18-339933?style=flat-square&logo=node.js&logoColor=white)
 ![Postgres](https://img.shields.io/badge/Database-Neon_Postgres-00e599?style=flat-square&logo=postgresql&logoColor=white)
 ![PWA](https://img.shields.io/badge/PWA-Installable_+_Offline-5a0fc8?style=flat-square&logo=pwa&logoColor=white)
@@ -38,7 +38,7 @@ It is a **Progressive Web App (PWA)**: open the [live website](https://mca-study
 | Theory subjects | **50** | Semester 1: 5 · Semester 2: 17 · Semester 3: 28 (Semester 4 is dissertation only) |
 | Topics with A-to-Z notes | **2,951** | Unit-wise, topic-heading-wise notes for every subject |
 | Previous-year questions | **164** | Semester 1 subjects, detailed point-wise answers |
-| Mock-test MCQs | **660** | 110-question pool × 6 subjects, fresh set on every retake |
+| Mock-test MCQs | **5,120** | Concept-based questions for all 50 subjects (100–120 per subject), fresh set on every retake |
 | Diagrams | **10 types** | OSI/TCP-IP, TCP handshake, ER model, BST, process states, graphs, normalization, stack/queue, semaphore, Java inheritance |
 
 ## 🚀 Features
@@ -47,7 +47,7 @@ It is a **Progressive Web App (PWA)**: open the [live website](https://mca-study
 - 📖 **A-to-Z topic pages** — definition, detailed point-wise explanation with diagrams, worked example, advantages/disadvantages cards, pros/cons comparison table, exam focus, 1-minute quick revision, previous/next topic navigation.
 - 🔍 **Global search** across all 50 subjects, every topic and every PYQ — tap a result and land directly on that topic.
 - 📝 **PYQs with detailed answers** — definition/concept, numbered point-wise explanation, diagram where relevant, example, advantages/key points, limitations/common mistakes and an exam-ready conclusion.
-- ⏱️ **Timed mock tests** — 20 / 30 / 45 questions at exactly **1 minute per question**, question palette, mark-for-review, **+1 / −0.25** marking, result with score, accuracy, unit-wise analysis and full answer review. Retakes avoid the previous attempt's questions, so every attempt is a fresh set.
+- ⏱️ **Timed mock tests** — 20 / 30 / 45 questions at exactly **1 minute per question**, question palette, mark-for-review, **+1 / −0.25** marking, result with score, accuracy, unit-wise analysis and full answer review. Questions are real concept-based MCQs (definition, example, application) for **every subject**. Retakes avoid the previous attempt's questions and shuffle option order, so every attempt is a fresh set.
 - 👤 **Free account** — sign up with name + Gmail/phone + password; a unique **username** is created for you. Log in next time with username (or email/phone) + password. Sessions persist for 30 days.
 - 📌 **Saved progress** — mock-test history, read topics and bookmarks are tied to your account.
 - 📱 **Installable PWA** — add to home screen, works offline after first load, fully mobile-friendly and responsive on every device.
@@ -78,13 +78,14 @@ MCA-201 Design and Analysis of Algorithms · MCA-203 Artificial Intelligence and
 
 | Subject | PYQs | Mock MCQ pool |
 | --- | ---: | ---: |
-| MCA-101 Discrete Structures | 24 | 110 |
-| MCA-103 Computer Networks | 60 | 110 |
-| MCA-105 Operating Systems with Linux | 25 | 110 |
-| MCA-107 Database Management Systems | 31 | 110 |
-| MCA-109 Object Oriented Programming and JAVA | 24 | 110 |
-| MCA-102 Data and File Structures | — | 110 |
-| **Total** | **164** | **660** |
+| MCA-101 Discrete Structures | 24 | 120 |
+| MCA-103 Computer Networks | 60 | 120 |
+| MCA-105 Operating Systems with Linux | 25 | 120 |
+| MCA-107 Database Management Systems | 31 | 120 |
+| MCA-109 Object Oriented Programming and JAVA | 24 | 120 |
+| MCA-102 Data and File Structures | — | 120 |
+| All other 44 subjects (Sem 2 & 3) | — | 100 each |
+| **Total** | **164** | **5,120** |
 
 Computer Networks, Operating Systems and DBMS PYQs (with answer points) are extracted from previous-year answer PDFs. Discrete Structures and Java PYQs are PYQ-style questions generated from syllabus topics and are labelled as such in the app. Topic notes are structured study notes generated from the official MCA syllabus topic text with subject/unit context, plus hand-written enrichment for key topics.
 
