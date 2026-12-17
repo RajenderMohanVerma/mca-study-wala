@@ -46,7 +46,15 @@ over the gradient with soft decorative circles.
   differs per mode (Login: "Welcome Back" + streak/continue perks;
   Sign Up: "Join MCA Study Wala" + benefits and 3 steps), with a sliding
   tab pill, staggered perk/step animations and a compact stacked layout
-  on mobile. Reduced-motion preferences disable these animations.
+  on mobile (≤767px) only the form shows, the side panel is hidden;
+  tablet/desktop show both sides. Reduced-motion preferences disable
+  these animations.
+- Header profile menu (2026-12-18): after login the header shows only a
+  round initials avatar; clicking it opens a dropdown (name, @username,
+  email/phone, Dashboard, My History, Bookmarks, Settings/Profile,
+  Logout). No long username text in the header. Global `overflow-x:hidden`
+  plus `minmax(min(Npx,100%),1fr)` grids prevent horizontal scrolling on
+  360–430px phones; the category strip scrolls internally.
 - Line height 1.55; fluid heading sizes with `clamp()` (hero up to 44px,
   section heads up to 30px).
 - Content column max-width 1240px, 18px side padding.
