@@ -27,7 +27,7 @@
 
 ## ✨ What is MCA Study Wala?
 
-MCA Study Wala is a GeeksforGeeks-style study platform built **subject-wise** for MCA students. Pick your semester, open a subject, and read complete **A-to-Z notes** for every topic — definition, point-wise explanation, worked example, advantages & disadvantages, pros/cons table, exam focus and a 1-minute quick revision. Add previous-year questions with detailed answers, instant topic search, and timed mock tests, and your whole exam preparation lives in one place.
+MCA Study Wala is a GeeksforGeeks-style study platform built **subject-wise** for MCA students. Pick your semester, open a subject, and read complete **A-to-Z notes** for every topic — a proper definition, point-wise explanation, a concrete example, advantages and limitations — written topic by topic, no template filler. Add previous-year questions with detailed answers, instant topic search, and timed mock tests, and your whole exam preparation lives in one place.
 
 It is a **Progressive Web App (PWA)**: open the [live website](https://mca-study-wala.vercel.app/) on your phone and install it like a native app, with offline support for the app shell and study content.
 
@@ -87,7 +87,7 @@ MCA-201 Design and Analysis of Algorithms · MCA-203 Artificial Intelligence and
 | All other 44 subjects (Sem 2 & 3) | — | 100 each |
 | **Total** | **164** | **5,120** |
 
-Computer Networks, Operating Systems and DBMS PYQs (with answer points) are extracted from previous-year answer PDFs. Discrete Structures and Java PYQs are PYQ-style questions generated from syllabus topics and are labelled as such in the app. Topic notes are structured study notes generated from the official MCA syllabus topic text with subject/unit context, plus hand-written enrichment for key topics.
+Computer Networks, Operating Systems and DBMS PYQs (with answer points) are extracted from previous-year answer PDFs. Discrete Structures and Java PYQs are PYQ-style questions generated from syllabus topics and are labelled as such in the app. Topic notes are authored for every one of the 2,951 syllabus headings (definition, point-wise explanation, example, advantages, limitations) in original wording.
 
 </details>
 

@@ -1,18 +1,36 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="MCA Study Wala">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="MCA Study Wala logo">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#16a34a"/>
+      <stop offset="0.55" stop-color="#15803d"/>
       <stop offset="1" stop-color="#14532d"/>
+    </linearGradient>
+    <linearGradient id="page" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#dcfce7"/>
+    </linearGradient>
+    <linearGradient id="cap" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fbbf24"/>
+      <stop offset="1" stop-color="#f59e0b"/>
     </linearGradient>
   </defs>
   <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="256" cy="238" r="172" fill="#ffffff" opacity="0.10"/>
+  <circle cx="256" cy="238" r="140" fill="#ffffff" opacity="0.08"/>
   <!-- open book -->
-  <path d="M256 150c-34-26-84-36-132-28v238c48-8 98 2 132 28 34-26 84-36 132-28V122c-48-8-98 2-132 28z" fill="#ffffff"/>
-  <path d="M256 150v238" stroke="#14532d" stroke-width="14" stroke-linecap="round"/>
-  <path d="M160 190c26-4 52 0 72 12M160 238c26-4 52 0 72 12M160 286c26-4 52 0 72 12M280 202c20-12 46-16 72-12M280 250c20-12 46-16 72-12M280 298c20-12 46-16 72-12" stroke="#16a34a" stroke-width="16" stroke-linecap="round" fill="none"/>
+  <path d="M256 300 C214 268 158 258 104 272 L104 404 C158 390 214 400 256 432 C298 400 354 390 408 404 L408 272 C354 258 298 268 256 300 Z" fill="url(#page)"/>
+  <path d="M256 300 L256 432" stroke="#16a34a" stroke-width="8" stroke-linecap="round"/>
+  <g stroke="#16a34a" stroke-width="11" stroke-linecap="round" opacity="0.75">
+    <path d="M132 306 C168 297 204 302 232 318"/>
+    <path d="M132 342 C168 333 204 338 232 354"/>
+    <path d="M132 378 C168 369 204 374 232 390"/>
+    <path d="M280 318 C308 302 344 297 380 306"/>
+    <path d="M280 354 C308 338 344 333 380 342"/>
+    <path d="M280 390 C308 374 344 369 380 378"/>
+  </g>
   <!-- graduation cap -->
-  <path d="M256 58l150 62-150 62L106 120z" fill="#facc15"/>
-  <path d="M176 152v58c0 30 160 30 160 0v-58l-80 33z" fill="#eab308"/>
-  <path d="M406 120v92" stroke="#facc15" stroke-width="16" stroke-linecap="round"/>
-  <circle cx="406" cy="228" r="18" fill="#facc15"/>
+  <polygon points="256,108 428,188 256,268 84,188" fill="url(#cap)"/>
+  <path d="M168 222 L168 292 C168 322 344 322 344 292 L344 222 C300 248 212 248 168 222 Z" fill="#14532d"/>
+  <path d="M428 188 L428 286" stroke="#f59e0b" stroke-width="14" stroke-linecap="round"/>
+  <circle cx="428" cy="306" r="17" fill="#fbbf24"/>
 </svg>

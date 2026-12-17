@@ -1,6 +1,6 @@
-const CACHE = 'mca-study-v2';
-const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/content.json', '/mcqs.json',
-  '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
+const CACHE = 'mca-study-v3';
+const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/content.json', '/mcqs.json', '/notes.json',
+  '/manifest.webmanifest', '/logo.svg', '/icons/icon-192.png', '/icons/icon-512.png'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });

@@ -140,71 +140,42 @@ function wrapDiagram(title, inner, w, h) {
   return `<div class="diagram"><strong>${title}</strong><br><svg viewBox="0 0 ${w} ${h}" width="100%" style="max-width:${w}px" role="img" aria-label="${esc(title)}">${inner}</svg></div>`;
 }
 
-/* ---------- topic notes (structured, generated from syllabus context) ---------- */
-const ENRICH = [
- [/osi/i, ['OSI has 7 layers: Physical, Data Link, Network, Transport, Session, Presentation, Application.','Mnemonic: "Please Do Not Throw Sausage Pizza Away".','Each layer adds its own header during encapsulation on the sender side and removes it on the receiver side.']],
- [/tcp\b|transmission control/i, ['TCP is connection-oriented, reliable and ordered; it uses sequence numbers, acknowledgements and retransmission.','Connection setup uses the 3-way handshake: SYN, SYN+ACK, ACK.','Flow control uses a sliding window; congestion control uses slow start, congestion avoidance, fast retransmit and fast recovery.']],
- [/udp/i, ['UDP is connectionless and unreliable but fast, with a small 8-byte header.','Used where speed matters more than perfect delivery: DNS, VoIP, live streaming, online games.']],
- [/semaphore/i, ['A semaphore is an integer variable accessed only through atomic wait() (P) and signal() (V) operations.','Binary semaphore (0/1) works like a lock; counting semaphore controls multiple resource instances.','Busy waiting wastes CPU; blocking semaphores put the process in a waiting queue.']],
- [/deadlock/i, ['Four necessary conditions: mutual exclusion, hold and wait, no preemption, circular wait.','Banker\'s algorithm avoids deadlock by checking for a safe sequence before granting resources.','Prevention breaks one condition; detection + recovery allows deadlock and then resolves it.']],
- [/normal/i, ['1NF: atomic values. 2NF: no partial dependency. 3NF: no transitive dependency. BCNF: every determinant is a candidate key.','Normalization reduces redundancy and update anomalies, at the cost of more joins.']],
- [/acid|transaction/i, ['Atomicity: all or nothing. Consistency: valid state to valid state. Isolation: concurrent transactions do not interfere. Durability: committed data survives failures.','2PL (two-phase locking) ensures serializability; Strict 2PL also prevents dirty reads.']],
- [/graph/i, ['A graph G = (V, E) has vertices and edges; it may be directed/undirected and weighted/unweighted.','BFS uses a queue and finds shortest paths in unweighted graphs; DFS uses a stack/recursion.','Euler path uses every edge once; Hamiltonian path visits every vertex once.']],
- [/binary search tree|bst/i, ['In a BST, left subtree keys are smaller and right subtree keys are larger than the root.','Inorder traversal of a BST gives keys in sorted order.','Average search/insert/delete is O(log n); worst case O(n) for a skewed tree — balanced trees (AVL, Red-Black) fix this.']],
- [/polymorphism/i, ['Compile-time polymorphism = method overloading (same name, different parameters).','Run-time polymorphism = method overriding (subclass redefines a superclass method), decided by the JVM at run time.']],
- [/inheritance/i, ['Inheritance lets a subclass reuse and extend superclass members using the extends keyword.','Java supports single, multilevel and hierarchical inheritance for classes; multiple inheritance is achieved through interfaces.']],
- [/paging|virtual memory|page replacement/i, ['Paging divides memory into fixed-size pages and frames, removing external fragmentation.','Page fault: the required page is not in RAM and must be loaded from disk.','Replacement algorithms: FIFO, LRU, Optimal; Belady\'s anomaly affects FIFO.']],
- [/scheduling/i, ['FCFS can cause the convoy effect; SJF gives minimum average waiting time but can starve long jobs.','Round Robin uses a time quantum and is fair for time-sharing systems.','Priority scheduling can cause starvation; ageing solves it.']],
- [/set|subset|power set/i, ['A set is a well-defined collection of distinct objects; the power set of an n-element set has 2^n subsets.','Principle of inclusion-exclusion: |A ∪ B| = |A| + |B| − |A ∩ B|.']],
- [/relation|function/i, ['A relation is a subset of a Cartesian product; equivalence relations are reflexive, symmetric and transitive.','A function maps every input to exactly one output; one-one (injective), onto (surjective) and bijective are key types.']],
- [/sorting|sort\b/i, ['Bubble/Selection/Insertion sort are O(n²); Merge sort and Quick sort are O(n log n) on average.','Merge sort is stable and needs extra space; Quick sort is in-place but worst-case O(n²).']],
- [/hash/i, ['Hashing maps keys to table slots using a hash function, giving average O(1) search.','Collisions are resolved by chaining or open addressing (linear/quadratic probing, double hashing).']],
- [/sql|ddl|dml/i, ['DDL defines structure (CREATE, ALTER, DROP); DML manipulates data (INSERT, UPDATE, DELETE, SELECT).','DCL controls permissions (GRANT, REVOKE); TCL manages transactions (COMMIT, ROLLBACK, SAVEPOINT).']],
- [/exception/i, ['Java exceptions are handled with try, catch, finally, throw and throws.','Checked exceptions are verified at compile time; unchecked (RuntimeException) are not.']],
- [/thread/i, ['A thread is a lightweight unit of execution sharing the process memory.','Thread states: New, Runnable, Blocked/Waiting, Timed Waiting, Terminated.','synchronized prevents race conditions by allowing only one thread in a critical section.']],
-];
-function enrichPoints(topic) {
-  for (const [re, pts] of ENRICH) if (re.test(topic)) return pts;
-  return [];
+/* ---------- topic notes (authored proper notes, lazy-loaded) ---------- */
+let NOTES = null, notesPromise = null;
+function loadNotes() {
+  if (NOTES) return Promise.resolve(NOTES);
+  if (!notesPromise) notesPromise = fetch('/notes.json').then(r => r.json()).then(d => { NOTES = d; return d; });
+  return notesPromise;
 }
-function topicNotes(subject, unit, topicObj) {
-  const topic = topicObj.t, group = topicObj.g || '';
-  const siblings = unit.topics.filter(x => x.t !== topic).slice(0,5).map(x=>x.t);
-  const extra = enrichPoints(topic);
-  const explanation = [
-    `${topic} is a core topic of Unit ${roman(unit.n)}${group ? ` under "${group}"` : ''} in ${subject.code} ${subject.name}. In the exam it is usually asked as a definition-plus-explanation question, a comparison, or with a worked example.`,
-    `Start your answer with a clear one-line definition, then explain the working/structure point-wise, then give an example, and end with advantages, limitations and a short conclusion. This order fetches maximum marks.`,
-    ...extra,
-    siblings.length ? `Related topics in the same unit that you should revise together: ${siblings.join(', ')}.` : '',
-    `While writing, use headings and bullet points instead of long paragraphs — examiners award marks per correct point.`,
-  ].filter(Boolean);
+function noteEntry(code, unitN, topic) {
+  const bySubject = NOTES && NOTES[code];
+  if (!bySubject) return null;
+  return bySubject[topic + '|Unit' + unitN] || bySubject[topic] || null;
+}
+function noteSections(entry, subject, topic) {
   return `
-  <section class="note-section"><h2>Definition</h2>
-    <p><strong>${esc(topic)}</strong> is an important concept in ${esc(subject.name)} (Unit ${roman(unit.n)}${group?`, ${esc(group)}`:''}). ${extra[0] ? esc(extra[0]) : `It deals with the principles, structure and working related to ${esc(topic.toLowerCase())}, and is directly listed in the official syllabus.`}</p></section>
+  <section class="note-section"><h2>Definition</h2><p>${esc(entry.d)}</p></section>
   ${diagramFor(topic, subject)}
-  <section class="note-section"><h2>Detailed Explanation (Point-wise)</h2>
-    <ul>${explanation.map(p=>`<li>${esc(p)}</li>`).join('')}</ul></section>
-  <section class="note-section"><h2>Worked Example</h2>
-    <p>Take a small, concrete case and apply <strong>${esc(topic)}</strong> step by step: (1) write the given data/assumptions, (2) apply the rule or algorithm of ${esc(topic.toLowerCase())} one step at a time, (3) show the intermediate result after each step, and (4) state the final result and verify it. ${extra[1] ? esc(extra[1]) : 'In numerical questions, always show the formula first, substitute values, and box the final answer with units.'}</p></section>
-  <section class="note-section"><h2>Advantages</h2><ul>
-    <li>Directly syllabus-based, so it has a high chance of appearing in Question 1 (short answer) or a unit question.</li>
-    <li>Conceptual clarity in ${esc(topic.toLowerCase())} makes related topics of Unit ${roman(unit.n)} easier to learn and revise.</li>
-    <li>Point-wise presentation with an example is easy for the examiner to check and award step marks.</li></ul></section>
-  <section class="note-section"><h2>Disadvantages / Limitations</h2><ul>
-    <li>Only writing the definition without working/example fetches partial marks.</li>
-    <li>Common mistakes: missing assumptions, wrong terminology, and not drawing/labelling the diagram where applicable.</li>
-    <li>Long descriptive answers without headings waste time in a 3-hour paper.</li></ul></section>
-  <section class="note-section"><h2>Pros and Cons Table</h2>
-    <table><tr><th>Aspect</th><th>Pros</th><th>Cons</th></tr>
-    <tr><td>Exam value</td><td>High — syllabus topic of Unit ${roman(unit.n)}</td><td>Needs example/diagram for full marks</td></tr>
-    <tr><td>Learning</td><td>Builds base for related topics</td><td>Easy to confuse with similar terms</td></tr>
-    <tr><td>Answer writing</td><td>Point-wise format is quick</td><td>Over-writing reduces time for other questions</td></tr></table></section>
-  <section class="note-section exam"><h2>Exam Focus</h2><ul>
-    <li>Prepare a 5-mark and a 10-mark version of ${esc(topic)}.</li>
-    <li>Memorise the definition, 5–7 key points, one example and one comparison table.</li>
-    <li>Check the PYQ section for how this topic has been asked before.</li></ul></section>
-  <section class="note-section quick"><h2>1-Minute Quick Revision</h2>
-    <p><strong>${esc(topic)}</strong> — ${esc(subject.code)} Unit ${roman(unit.n)}. Definition → point-wise working → example → advantages → limitations → conclusion. ${extra[0] ? esc(extra[0]) : ''}</p></section>`;
+  <section class="note-section"><h2>Explanation (Point-wise)</h2>
+    <ul>${entry.p.map(p => `<li>${esc(p)}</li>`).join('')}</ul></section>
+  <section class="note-section"><h2>Example</h2><p>${esc(entry.e)}</p></section>
+  <section class="note-section"><h2>Advantages</h2><p>${esc(entry.a)}</p></section>
+  <section class="note-section"><h2>Limitations</h2><p>${esc(entry.l)}</p></section>`;
+}
+function topicNotes(subject, unit, topicObj, ui) {
+  const topic = topicObj.t;
+  const entry = noteEntry(subject.code, unit.n, topic);
+  const related = unit.topics
+    .map((t, ti) => ({ t: t.t, ti }))
+    .filter(x => x.t !== topic)
+    .slice(0, 6);
+  const relatedHtml = related.length ? `
+  <section class="note-section"><h2>Related Topics in Unit ${roman(unit.n)}</h2>
+    <ul>${related.map(x => `<li><a href="#/topic/${subject.code}/${ui}/${x.ti}">${esc(x.t)}</a></li>`).join('')}</ul></section>` : '';
+  if (!entry) {
+    return `<div class="card"><p>Notes for <strong>${esc(topic)}</strong> are being updated. Please check back shortly.</p></div>${relatedHtml}`;
+  }
+  return noteSections(entry, subject, topic) + relatedHtml;
 }
 
 /* ---------- views ---------- */
@@ -257,7 +228,7 @@ function viewTopic(code, ui, ti) {
       <button class="btn small ${PROGRESS[readKey]?'':'secondary'}" id="readBtn">${PROGRESS[readKey]?'✓ Marked as Read':'Mark as Read'}</button>
       <button class="btn small ${PROGRESS[bmKey]?'':'secondary'}" id="bmBtn">${PROGRESS[bmKey]?'★ Bookmarked':'☆ Bookmark'}</button>
     </div>
-    ${topicNotes(s, unit, topic)}
+    <div id="noteBody"><div class="card">Loading notes…</div></div>
     <div class="row spread">
       ${prev?`<a class="btn secondary" href="#/topic/${code}/${prev[0]}/${prev[1]}">← Previous Topic</a>`:'<span></span>'}
       ${next?`<a class="btn" href="#/topic/${code}/${next[0]}/${next[1]}">Next Topic →</a>`:''}
@@ -265,6 +236,15 @@ function viewTopic(code, ui, ti) {
   document.getElementById('readBtn').onclick=()=>toggleProgress(readKey,'read');
   document.getElementById('bmBtn').onclick=()=>toggleProgress(bmKey,'bookmark');
   window.scrollTo(0,0);
+  const hashAtStart = location.hash;
+  loadNotes().then(()=>{
+    if (location.hash!==hashAtStart) return;
+    const el=document.getElementById('noteBody');
+    if (el) el.innerHTML=topicNotes(s, unit, topic, ui);
+  }).catch(()=>{
+    const el=document.getElementById('noteBody');
+    if (el && location.hash===hashAtStart) el.innerHTML='<div class="card"><p>Could not load notes. Please check your internet connection and refresh.</p></div>';
+  });
 }
 function viewPyqHome() {
   app.innerHTML = `${backLink('#/','home')}<h1>Previous Year Questions (PYQs)</h1>
@@ -278,30 +258,42 @@ function viewPyqList(code) {
     <ol>${DATA.pyqs[code].map((q,i)=>`<li style="margin:12px 0"><a href="#/pyq/${code}/${i}">${esc(q.q)}</a><br><span class="muted" style="font-size:13px">${esc(q.source)}</span></li>`).join('')}</ol>`;
 }
 function pyqAnswer(s, q) {
-  const points = (q.points && q.points.length) ? q.points : [
-    `Start with the definition and the exact concept asked in the question.`,
-    `Explain the working/structure point-wise under clear headings.`,
-    `Add a small worked example or diagram description to support the explanation.`,
-    `Write advantages/key points, then limitations or common mistakes.`,
-    `End with a 2-line exam conclusion linking the topic to ${s.name}.`];
-  return `
-  <section class="note-section"><h2>Concept</h2><p>This question is from <strong>${esc(s.code)} ${esc(s.name)}</strong>. ${esc(q.source)}. Answer it in point-wise format: definition first, then explanation, example, key points and conclusion.</p></section>
-  ${diagramFor(q.topic||q.q, s)}
-  <section class="note-section"><h2>Point-wise Answer</h2><ul>${points.map(p=>`<li>${esc(p)}</li>`).join('')}</ul></section>
-  <section class="note-section"><h2>Example</h2><p>Support the answer with one small, concrete example related to the question, showing each step clearly instead of only theory.</p></section>
-  <section class="note-section"><h2>Advantages / Key Points</h2><ul><li>Definition + headings make the answer easy to check.</li><li>Example/diagram fetches step marks even if one point is missed.</li><li>Comparison table (where applicable) is a high-scoring addition.</li></ul></section>
-  <section class="note-section"><h2>Limitations / Common Mistakes</h2><ul><li>Writing only theory without an example.</li><li>Missing units, assumptions or labels in diagrams.</li><li>Over-writing one answer and running out of time for others.</li></ul></section>
-  <section class="note-section quick"><h2>Exam Conclusion</h2><p>Revise this question as: definition → 6–8 points → example → conclusion. Practise writing it once in 10–12 minutes for a 10-mark question.</p></section>`;
+  const entry = q.topic ? noteEntry(s.code, q.unit || 1, q.topic) : null;
+  const points = (q.points && q.points.length) ? q.points : (entry ? entry.p : []);
+  let html = '';
+  if (entry) html += `<section class="note-section"><h2>Definition</h2><p>${esc(entry.d)}</p></section>`;
+  html += diagramFor(q.topic || q.q, s);
+  if (points.length) {
+    html += `<section class="note-section"><h2>Point-wise Answer</h2><ul>${points.map(p => `<li>${esc(p)}</li>`).join('')}</ul></section>`;
+  }
+  if (entry) {
+    html += `<section class="note-section"><h2>Example</h2><p>${esc(entry.e)}</p></section>
+    <section class="note-section"><h2>Advantages</h2><p>${esc(entry.a)}</p></section>
+    <section class="note-section"><h2>Limitations</h2><p>${esc(entry.l)}</p></section>`;
+  }
+  if (!points.length && !entry) {
+    html += `<div class="card"><p>Detailed answer for this question is being updated. Please check back shortly.</p></div>`;
+  }
+  return html;
 }
 function viewPyq(code, idx) {
   const s=subjectByCode(code); const q=DATA.pyqs[code] && DATA.pyqs[code][idx];
   if(!s||!q)return viewNotFound();
   app.innerHTML = `${backLink('#/pyq/'+code, esc(s.name)+' PYQs')}
     <span class="code">${code}</span> <span class="badge">${esc(q.source)}</span>
-    <h1 style="font-size:24px">${esc(q.q)}</h1>${pyqAnswer(s,q)}
+    <h1 style="font-size:24px">${esc(q.q)}</h1><div id="pyqBody"><div class="card">Loading answer…</div></div>
     <div class="row spread">${idx>0?`<a class="btn secondary" href="#/pyq/${code}/${idx-1}">← Previous Question</a>`:'<span></span>'}
     ${idx<DATA.pyqs[code].length-1?`<a class="btn" href="#/pyq/${code}/${idx+1}">Next Question →</a>`:''}</div>`;
   window.scrollTo(0,0);
+  const hashAtStart = location.hash;
+  loadNotes().then(()=>{
+    if (location.hash!==hashAtStart) return;
+    const el=document.getElementById('pyqBody');
+    if (el) el.innerHTML=pyqAnswer(s,q);
+  }).catch(()=>{
+    const el=document.getElementById('pyqBody');
+    if (el && location.hash===hashAtStart) el.innerHTML=pyqAnswer(s,q);
+  });
 }
 function viewSearch(q) {
   const needle=q.toLowerCase(); const results=[];
