@@ -412,3 +412,63 @@ html[data-theme=dark] input,html[data-theme=dark] select,html[data-theme=dark] t
 html[data-theme=dark] .btn{color:#fff}
 html[data-theme=dark] .btn.secondary{background:var(--green-soft);color:var(--green-dark)}
 html[data-theme=dark] .diagram{background:#101d13}
+
+/* ---- dark mode contrast fixes (audit 2026-12-17) ---- */
+html[data-theme=dark]{color-scheme:dark}
+html[data-theme=light]{color-scheme:light}
+/* primary buttons: white text needs a deeper green on dark */
+html[data-theme=dark] .btn{background:#1f7a3d;color:#fff}
+html[data-theme=dark] .btn:hover{background:#1a6633}
+html[data-theme=dark] .btn.secondary{background:var(--green-soft);color:var(--green-dark)}
+html[data-theme=dark] .btn.secondary:hover{background:#1e4028}
+html[data-theme=dark] .btn.danger{background:#b91c1c}
+html[data-theme=dark] .searchbox button,html[data-theme=dark] .hero-search button{background:#1f7a3d}
+html[data-theme=dark] .searchbox button:hover,html[data-theme=dark] .hero-search button:hover{background:#1a6633}
+html[data-theme=dark] .searchbox input,html[data-theme=dark] .hero-search input{background:transparent}
+html[data-theme=dark] input::placeholder{color:var(--muted)}
+html[data-theme=dark] #toTop{background:#1f7a3d}
+html[data-theme=dark] #toTop:hover{background:#1a6633}
+html[data-theme=dark] .auth-tabs a.active,html[data-theme=dark] .filter-btn.active,
+html[data-theme=dark] .palette button.answered{background:#1f7a3d;color:#fff}
+html[data-theme=dark] .palette button.marked{background:#b45309;color:#fff}
+/* white buttons on gradient banners: dark text, not white-on-white */
+html[data-theme=dark] .cta .btn,html[data-theme=dark] .subject-banner .btn,
+html[data-theme=dark] .dash-head-actions .btn{background:#fff;color:#14532d}
+html[data-theme=dark] .cta .btn:hover,html[data-theme=dark] .subject-banner .btn:hover,
+html[data-theme=dark] .dash-head-actions .btn:hover{background:#dcfce7}
+html[data-theme=dark] .cta .btn.secondary,html[data-theme=dark] .subject-banner .btn.secondary,
+html[data-theme=dark] .dash-head-actions .btn.secondary{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.75)}
+html[data-theme=dark] .dash-avatar{color:#14532d}
+/* gradient banners: --green-dark is a light tint in dark mode, keep deep green */
+html[data-theme=dark] .cta,html[data-theme=dark] .dash-head{background:linear-gradient(120deg,#14532d,#1f7a3d)}
+html[data-theme=dark] .marquee{background:linear-gradient(90deg,#14532d,#1f7a3d,#14532d)}
+/* elements that stayed white with light text */
+html[data-theme=dark] .filter-btn,html[data-theme=dark] .auth-perk{background:#14231a;color:var(--text)}
+html[data-theme=dark] .bottomnav{background:#0f1e14}
+html[data-theme=dark] .bottomnav a{color:var(--muted)}
+html[data-theme=dark] .bottomnav a:hover{color:var(--green-dark)}
+html[data-theme=dark] .dash-topic,html[data-theme=dark] .subj-stat,html[data-theme=dark] .quick-links a{background:#14231a}
+/* tinted note sections */
+html[data-theme=dark] .note-section.quick{background:#2a2110;border-color:#57451a;border-left-color:#f59e0b}
+html[data-theme=dark] .note-section.exam{background:#12233a;border-color:#1d3a5f;border-left-color:#3b82f6}
+html[data-theme=dark] .note-section.exam-focus{background:#2a1d0e;border-left-color:#e08a1e}
+html[data-theme=dark] .exam-focus h2{color:#f5b25e}
+html[data-theme=dark] .note-section.quick-revision{background:#10202f;border-left-color:#3f8fd2}
+html[data-theme=dark] .quick-revision h2{color:#7db8e8}
+/* alerts, errors, misc low-contrast text */
+html[data-theme=dark] .error{background:#4a1717;color:#fecaca}
+html[data-theme=dark] .success{background:#14532d;color:#bbf7d0}
+html[data-theme=dark] .field-err,html[data-theme=dark] .timer.low{color:#fca5a5}
+html[data-theme=dark] .attempt-nums .num.skip b{color:#fbbf24}
+html[data-theme=dark] .pass-toggle:hover{background:#1e4028}
+html[data-theme=dark] ::selection{background:#1f5c33;color:#e6f2e8}
+html[data-theme=dark] ::-webkit-scrollbar-thumb{background:#2c5238}
+html[data-theme=dark] ::-webkit-scrollbar-thumb:hover{background:var(--green)}
+/* diagrams: recolour SVG boxes, lines, arrows and caption text for dark */
+html[data-theme=dark] .diagram svg text{fill:#d7e8db}
+html[data-theme=dark] .diagram svg rect[fill="#e8f5ec"],html[data-theme=dark] .diagram svg circle[fill="#e8f5ec"]{fill:#17301f;stroke:#3fae5c}
+html[data-theme=dark] .diagram svg rect[fill="#bbf7d0"]{fill:#1f5c33;stroke:#3fae5c}
+html[data-theme=dark] .diagram svg polygon[fill="#fef3c7"]{fill:#3a2c10;stroke:#f59e0b}
+html[data-theme=dark] .diagram svg ellipse[fill="#eef6ff"]{fill:#12233a;stroke:#3b82f6}
+html[data-theme=dark] .diagram svg line{stroke:#8fb89a}
+html[data-theme=dark] .diagram svg marker path{fill:#8fb89a}

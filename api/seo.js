@@ -40,6 +40,7 @@ function page({ title, desc, canonical, body, jsonLd }) {
 <meta name="twitter:description" content="${esc(clip(desc, 200))}">
 <meta name="twitter:image" content="${BASE}/icons/icon-512.png">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
+<script>try{var d=JSON.parse(localStorage.getItem('pref:dark'));if(d===null)d=matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.theme=d?'dark':'light';}catch(e){}</script>
 <link rel="stylesheet" href="/styles.css">
 ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd)}</script>` : ''}
 </head><body>
