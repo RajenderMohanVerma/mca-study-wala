@@ -945,7 +945,7 @@ function viewTopic(code, ui, ti) {
   document.getElementById('fontUp').onclick=()=>setFs(1);
   document.getElementById('printBtn').onclick=()=>window.print();
   document.getElementById('shareBtn').onclick=async()=>{
-    const url=location.href;
+    const url='https://mca-study-wala.vercel.app/topic/'+code+'/'+ui+'/'+ti;
     try{ if(navigator.share){ await navigator.share({title:topic.t+' — MCA Study Wala',url}); }
       else { await navigator.clipboard.writeText(url); toast('🔗 Link copied — share it with your friends!'); } }
     catch{}
@@ -1623,19 +1623,45 @@ function setupPolish() {
     requestAnimationFrame(() => { b.classList.toggle('show', window.scrollY > 600); ticking = false; });
   }, {passive:true});
 })();
+function setPageMeta(title, desc, canonicalPath) {
+  document.title = title;
+  const set = (sel, val) => { const el=document.querySelector(sel); if(el&&val) el.setAttribute('content', val); };
+  set('meta[name=description]', desc);
+  set('meta[property="og:title"]', title);
+  set('meta[property="og:description"]', desc);
+  set('meta[name="twitter:title"]', title);
+  set('meta[name="twitter:description"]', desc);
+  const can = 'https://mca-study-wala.vercel.app' + (canonicalPath || '/');
+  const link=document.querySelector('link[rel=canonical]'); if(link) link.setAttribute('href', can);
+  set('meta[property="og:url"]', can);
+}
 function router() {
   clearInterval(timerId);
   const hash = location.hash || '#/';
   const [pathPart, queryPart] = hash.slice(1).split('?');
   const parts = pathPart.split('/').filter(Boolean);
   const query = new URLSearchParams(queryPart||'');
-  if (!parts.length) viewHome();
-  else if (parts[0]==='subject' && parts[1]) viewSubject(parts[1]);
-  else if (parts[0]==='topic') { const r=viewTopic(parts[1], Number(parts[2]), Number(parts[3])); if (r&&r.then) { r.then(setupPolish); return; } }
-  else if (parts[0]==='pyq' && !parts[1]) viewPyqHome();
+  if (!parts.length) { setPageMeta('MCA Study Wala — MCA Notes, PYQs & Mock Tests (Semester-wise, Free)',
+      'Free MCA notes for 50 subjects and 2,951 topics, PYQs with answers and timed mock tests with no negative marking.', '/'); viewHome(); }
+  else if (parts[0]==='subject' && parts[1]) { const s=subjectByCode(parts[1]);
+    if(s) setPageMeta(`${s.name} (${s.code}) Notes — MCA Semester ${s.sem} | MCA Study Wala`,
+      `${s.name} complete unit-wise notes with examples, PYQs and mock tests. Free MCA study material.`, '/subject/'+s.code);
+    viewSubject(parts[1]); }
+  else if (parts[0]==='topic') { const s=subjectByCode(parts[1]);
+    const t=s&&s.units[Number(parts[2])]&&s.units[Number(parts[2])].topics[Number(parts[3])];
+    if(s&&t) setPageMeta(`${t.t} — ${s.name} Notes (${s.code}) | MCA Study Wala`,
+      `${t.t} explained with definition, example, advantages and limitations for MCA ${s.name}.`,
+      `/topic/${parts[1]}/${parts[2]}/${parts[3]}`);
+    const r=viewTopic(parts[1], Number(parts[2]), Number(parts[3])); if (r&&r.then) { r.then(setupPolish); return; } }
+  else if (parts[0]==='pyq' && !parts[1]) { setPageMeta('MCA Previous Year Questions (PYQs) with Answers | MCA Study Wala',
+      'MCA PYQs with detailed point-wise answers for Semester 1 subjects.', '/#/pyq'); viewPyqHome(); }
   else if (parts[0]==='pyq' && parts[2]===undefined) viewPyqList(parts[1]);
   else if (parts[0]==='pyq') viewPyq(parts[1], Number(parts[2]));
-  else if (parts[0]==='mock') { if (!requireLogin('take a mock test', hash)) return; if (!parts[1]) viewMockHome(); else viewMockSetup(parts[1]); }
+  else if (parts[0]==='mock') { const s=parts[1]&&subjectByCode(parts[1]);
+    setPageMeta(s?`${s.name} Mock Test — No Negative Marking | MCA Study Wala`:'MCA Mock Tests — No Negative Marking | MCA Study Wala',
+      'Timed MCA mock tests: 1 minute per question, 1 mark each, no negative marking, fresh questions on retake.',
+      s?'/mock/'+s.code:'/#/mock');
+    if (!requireLogin('take a mock test', hash)) return; if (!parts[1]) viewMockHome(); else viewMockSetup(parts[1]); }
   else if (parts[0]==='search') viewSearch(query.get('q')||'');
   else if (parts[0]==='login') viewAuth('login');
   else if (parts[0]==='signup') viewAuth('signup');

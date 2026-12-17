@@ -1,10 +1,45 @@
 {
-  "buildCommand": "node scripts/generate-icons.js",
+  "buildCommand": "node scripts/generate-icons.js && node scripts/generate-sitemap.js",
   "headers": [
-    { "source": "/sw.js", "headers": [
-      { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
-      { "key": "Service-Worker-Allowed", "value": "/" } ] },
-    { "source": "/manifest.webmanifest", "headers": [
-      { "key": "Content-Type", "value": "application/manifest+json" } ] }
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        },
+        {
+          "key": "Service-Worker-Allowed",
+          "value": "/"
+        }
+      ]
+    },
+    {
+      "source": "/manifest.webmanifest",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/manifest+json"
+        }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/subject/:code",
+      "destination": "/api/seo?type=subject&code=:code"
+    },
+    {
+      "source": "/topic/:code/:ui/:ti",
+      "destination": "/api/seo?type=topic&code=:code&ui=:ui&ti=:ti"
+    },
+    {
+      "source": "/pyq/:code/:idx",
+      "destination": "/api/seo?type=pyq&code=:code&idx=:idx"
+    },
+    {
+      "source": "/mock/:code",
+      "destination": "/api/seo?type=mock&code=:code"
+    }
   ]
 }
