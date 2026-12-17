@@ -148,26 +148,49 @@ function wrapDiagram(title, inner, w, h) {
 }
 
 /* ---------- topic notes (authored proper notes, lazy-loaded) ---------- */
-let NOTES = null, notesPromise = null;
-function loadNotes() {
-  if (NOTES) return Promise.resolve(NOTES);
-  if (!notesPromise) notesPromise = fetch('/notes.json').then(r => r.json()).then(d => { NOTES = d; return d; });
-  return notesPromise;
+const NOTES = {}, notesPromises = {};
+function loadNotes(code) {
+  if (NOTES[code]) return Promise.resolve(NOTES[code]);
+  if (!notesPromises[code]) notesPromises[code] = fetch('/notes/' + code + '.json').then(r => r.json()).then(d => { NOTES[code] = d; return d; });
+  return notesPromises[code];
 }
 function noteEntry(code, unitN, topic) {
   const bySubject = NOTES && NOTES[code];
   if (!bySubject) return null;
   return bySubject[topic + '|Unit' + unitN] || bySubject[topic] || null;
 }
+function comparisonTable(c) {
+  if (!c || !c.h || !c.r || !c.r.length) return '';
+  return `<section class="note-section" id="sec-compare"><h2>Comparison</h2>
+    <div class="table-wrap"><table><thead><tr>${c.h.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead>
+    <tbody>${c.r.map(row => `<tr>${row.map(cell => `<td>${esc(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`;
+}
 function noteSections(entry, subject, topic) {
-  return `
-  <section class="note-section"><h2>Definition</h2><p>${esc(entry.d)}</p></section>
+  const secs = [['sec-def','Definition']];
+  if (entry.w) secs.push(['sec-why','Why It Matters']);
+  secs.push(['sec-explain','Explanation']);
+  if (entry.s && entry.s.length) secs.push(['sec-working','Working / Types']);
+  secs.push(['sec-example','Example']);
+  if (entry.c) secs.push(['sec-compare','Comparison']);
+  secs.push(['sec-adv','Advantages'],['sec-lim','Limitations']);
+  if (entry.x) secs.push(['sec-exam','Exam Focus']);
+  if (entry.r && entry.r.length) secs.push(['sec-revision','Quick Revision']);
+  const toc = `<nav class="toc"><strong>Table of Contents</strong><ol>${secs.map(([id,label]) => `<li><a href="javascript:void(0)" onclick="document.getElementById('${id}').scrollIntoView({behavior:'smooth'})">${label}</a></li>`).join('')}</ol></nav>`;
+  return toc + `
+  <section class="note-section" id="sec-def"><h2>Definition</h2><p>${esc(entry.d)}</p></section>
+  ${entry.w ? `<section class="note-section" id="sec-why"><h2>Why It Matters / Where It Is Used</h2><p>${esc(entry.w)}</p></section>` : ''}
   ${diagramFor(topic, subject)}
-  <section class="note-section"><h2>Explanation (Point-wise)</h2>
+  <section class="note-section" id="sec-explain"><h2>Explanation (Point-wise)</h2>
     <ul>${entry.p.map(p => `<li>${esc(p)}</li>`).join('')}</ul></section>
-  <section class="note-section"><h2>Example</h2><p>${esc(entry.e)}</p></section>
-  <section class="note-section"><h2>Advantages</h2><p>${esc(entry.a)}</p></section>
-  <section class="note-section"><h2>Limitations</h2><p>${esc(entry.l)}</p></section>`;
+  ${entry.s && entry.s.length ? `<section class="note-section" id="sec-working"><h2>Working / Types (Step by Step)</h2>
+    <ol>${entry.s.map(p => `<li>${esc(p)}</li>`).join('')}</ol></section>` : ''}
+  <section class="note-section" id="sec-example"><h2>Example</h2><p>${esc(entry.e)}</p></section>
+  ${comparisonTable(entry.c)}
+  <section class="note-section" id="sec-adv"><h2>Advantages</h2><p>${esc(entry.a)}</p></section>
+  <section class="note-section" id="sec-lim"><h2>Disadvantages / Limitations</h2><p>${esc(entry.l)}</p></section>
+  ${entry.x ? `<section class="note-section exam-focus" id="sec-exam"><h2>Exam / PYQ Focus</h2><p>${esc(entry.x)}</p></section>` : ''}
+  ${entry.r && entry.r.length ? `<section class="note-section quick-revision" id="sec-revision"><h2>Quick Revision (1 Minute)</h2>
+    <ul>${entry.r.map(p => `<li>${esc(p)}</li>`).join('')}</ul></section>` : ''}`;
 }
 function topicNotes(subject, unit, topicObj, ui) {
   const topic = topicObj.t;
@@ -369,7 +392,7 @@ function viewTopic(code, ui, ti) {
   document.getElementById('bmBtn').onclick=()=>toggleProgress(bmKey,'bookmark');
   window.scrollTo(0,0);
   const hashAtStart = location.hash;
-  loadNotes().then(()=>{
+  loadNotes(code).then(()=>{
     if (location.hash!==hashAtStart) return;
     const el=document.getElementById('noteBody');
     if (el) el.innerHTML=topicNotes(s, unit, topic, ui);
@@ -398,9 +421,14 @@ function pyqAnswer(s, q) {
     html += `<section class="note-section"><h2>Point-wise Answer</h2><ul>${points.map(p => `<li>${esc(p)}</li>`).join('')}</ul></section>`;
   }
   if (entry) {
-    html += `<section class="note-section"><h2>Example</h2><p>${esc(entry.e)}</p></section>
-    <section class="note-section"><h2>Advantages</h2><p>${esc(entry.a)}</p></section>
-    <section class="note-section"><h2>Limitations</h2><p>${esc(entry.l)}</p></section>`;
+    if (entry.w) html += `<section class="note-section"><h2>Why It Matters / Where It Is Used</h2><p>${esc(entry.w)}</p></section>`;
+    if (entry.s && entry.s.length) html += `<section class="note-section"><h2>Working / Types (Step by Step)</h2><ol>${entry.s.map(p => `<li>${esc(p)}</li>`).join('')}</ol></section>`;
+    html += `<section class="note-section"><h2>Example</h2><p>${esc(entry.e)}</p></section>`;
+    html += comparisonTable(entry.c);
+    html += `<section class="note-section"><h2>Advantages</h2><p>${esc(entry.a)}</p></section>
+    <section class="note-section"><h2>Disadvantages / Limitations</h2><p>${esc(entry.l)}</p></section>`;
+    if (entry.x) html += `<section class="note-section exam-focus"><h2>Exam / PYQ Focus</h2><p>${esc(entry.x)}</p></section>`;
+    if (entry.r && entry.r.length) html += `<section class="note-section quick-revision"><h2>Quick Revision (1 Minute)</h2><ul>${entry.r.map(p => `<li>${esc(p)}</li>`).join('')}</ul></section>`;
   }
   if (!points.length && !entry) {
     html += `<div class="card"><p>Detailed answer for this question is being updated. Please check back shortly.</p></div>`;
@@ -417,7 +445,7 @@ function viewPyq(code, idx) {
     ${idx<DATA.pyqs[code].length-1?`<a class="btn" href="#/pyq/${code}/${idx+1}">Next Question →</a>`:''}</div>`;
   window.scrollTo(0,0);
   const hashAtStart = location.hash;
-  loadNotes().then(()=>{
+  loadNotes(code).then(()=>{
     if (location.hash!==hashAtStart) return;
     const el=document.getElementById('pyqBody');
     if (el) el.innerHTML=pyqAnswer(s,q);
