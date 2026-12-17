@@ -1107,7 +1107,7 @@ function viewSearch(q) {
       ${['Deadlock','TCP Handshake','Normalization','Semaphore','Inheritance','Graph'].map(t=>`<a href="#/search?q=${encodeURIComponent(t)}">🔥 ${t}</a>`).join('')}
     </div>
     ${recent.length?`<p class="muted" style="margin:6px 0">Recent: ${recent.map(t=>`<a href="#/search?q=${encodeURIComponent(t)}">${esc(t)}</a>`).join(' • ')}
-      <button class="link-btn" id="clearRecent">clear</button></p>`:''}
+      <button class="link-btn" id="clearRecent">Clear</button></p>`:''}
     <p class="muted">${results.length} result(s) found. Tap any result to open it directly.</p>
     ${results.slice(0,200).map(r=>`<div class="card" style="margin:10px 0"><span class="badge">${r.type}</span>
       <a href="${r.href}" style="font-weight:700"> ${esc(r.title)}</a><div class="muted">${esc(r.sub)}</div></div>`).join('') || '<div class="card">No results. Try a shorter keyword like "TCP", "semaphore" or "graph".</div>'}`;
@@ -1274,23 +1274,43 @@ async function submitTest(auto) {
 function viewAuth(mode) {
   const isSignup = mode==='signup';
   if (USER && !isSignup) { location.hash='#/profile'; return; }
-  const perks = [
-    ['▤','A-to-Z Topic Notes','2,951 topics across 50 subjects — definition, example, diagram, exam focus.'],
-    ['◷','Timed Mock Tests','5,120 real MCQs, 1 minute per question, no negative marking, fresh retakes.'],
-    ['◎','Progress That Stays','Mock history, read topics and bookmarks saved in your account on any device.']];
-  app.innerHTML = `<div class="auth-wrap">
+  const side = isSignup ? {
+    badge: '🎓 Join 50 Subjects, Free Forever',
+    title: 'Join MCA Study Wala,<br><em>start learning today.</em>',
+    sub: 'One free account for notes, PYQs, mock tests and your saved progress — on phone, tablet and computer.',
+    perks: [
+      ['▤','A-to-Z Topic Notes','2,951 topics across 50 subjects — definition, example, diagram, exam focus.'],
+      ['◷','Timed Mock Tests','5,120 real MCQs, 1 minute per question, no negative marking, fresh retakes.'],
+      ['★','Bookmarks & Weak Topics','Save important topics and practise only the questions you got wrong.']],
+    steps: ['Create your free account','Get your auto-generated username','Start notes, PYQs and mock tests']
+  } : {
+    badge: '👋 Welcome Back, Learner',
+    title: 'Welcome back to<br><em>MCA Study Wala</em>',
+    sub: 'Login to continue exactly where you left — your notes, mock history and streak are waiting for you.',
+    perks: [
+      ['🔥','Your Streak Is Waiting','Keep your daily study streak alive and finish today\u2019s target.'],
+      ['◎','Progress That Stays','Mock history, read topics and bookmarks saved in your account on any device.'],
+      ['▶','Continue Reading','Jump straight back to the last topic you were reading.']],
+    steps: ['Login with username, email or phone','See your dashboard and best scores','Continue your preparation']
+  };
+  app.innerHTML = `<div class="auth-wrap auth-${isSignup?'signup':'login'}">
     <section class="auth-side">
+      <span class="auth-orb orb-a" aria-hidden="true"></span>
+      <span class="auth-orb orb-b" aria-hidden="true"></span>
       <img class="auth-logo" src="/logo.svg" alt="MCA Study Wala logo">
-      <h1>${isSignup?'Start learning MCA,<br><em>free forever.</em>':'Welcome back to<br><em>MCA Study Wala</em>'}</h1>
-      <p class="auth-sub">${isSignup?'One free account for notes, PYQs, mock tests and your saved progress.':'Login to continue your notes, mock tests and saved history.'}</p>
-      <div class="auth-perks">${perks.map(p=>`<div class="auth-perk"><span>${p[0]}</span><div><b>${p[1]}</b><small>${p[2]}</small></div></div>`).join('')}</div>
+      <span class="auth-badge">${side.badge}</span>
+      <h1>${side.title}</h1>
+      <p class="auth-sub">${side.sub}</p>
+      <div class="auth-perks">${side.perks.map((p,i)=>`<div class="auth-perk" style="animation-delay:${0.12+i*0.12}s"><span>${p[0]}</span><div><b>${p[1]}</b><small>${p[2]}</small></div></div>`).join('')}</div>
+      <ol class="auth-steps">${side.steps.map((t,i)=>`<li style="animation-delay:${0.45+i*0.12}s"><i>${i+1}</i>${t}</li>`).join('')}</ol>
     </section>
     <form class="auth-card" id="authForm" novalidate>
-      <div class="auth-tabs" role="tablist">
+      <div class="auth-tabs ${isSignup?'tab-signup':'tab-login'}" role="tablist">
+        <span class="auth-tab-pill" aria-hidden="true"></span>
         <a href="#/login" class="${isSignup?'':'active'}">Login</a>
         <a href="#/signup" class="${isSignup?'active':''}">Sign Up</a>
       </div>
-      <h2>${isSignup?'Create your free account':'Login to your account'}</h2>
+      <h2>${isSignup?'Create Your Free Account':'Login to Your Account'}</h2>
       <p class="muted auth-hint">${isSignup?'A unique username is generated automatically when you register — save it for next login.':'Use your username, Gmail/email or phone number with your password.'}</p>
       <div id="authMsg" aria-live="polite">${pendingNotice?`<div class="error">${esc(pendingNotice)}</div>`:''}</div>
       ${isSignup?`<div class="field"><label for="f-name">Full Name</label>
@@ -1308,7 +1328,7 @@ function viewAuth(mode) {
         ${isSignup?'<div class="pass-meter"><i id="passBar"></i></div><small class="muted" id="passHint">Use at least 6 characters.</small>':''}
         <small class="field-err" data-err="password"></small></div>
       <button class="btn auth-submit" type="submit" id="authSubmit">${isSignup?'Create Free Account':'Login'} →</button>
-      <p class="auth-switch">${isSignup?'Already have an account? <a href="#/login">Login</a>':'New to MCA Study Wala? <a href="#/signup">Create a free account</a>'}</p>
+      <p class="auth-switch">${isSignup?'Already have an account? <a href="#/login">Login</a>':'New to MCA Study Wala? <a href="#/signup">Create a Free Account</a>'}</p>
       <p class="auth-note">🔒 Your password is stored securely (hashed) — never in plain text. Login stays active for 30 days on this device.</p>
     </form>
   </div>`;

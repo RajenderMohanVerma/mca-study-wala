@@ -35,6 +35,18 @@ over the gradient with soft decorative circles.
 
 - System font stack only: `system-ui, -apple-system, "Segoe UI", Roboto,
   Arial, sans-serif` — fast, no font downloads.
+- Capitalisation standard (2026-12-18): headings, buttons, menu items,
+  labels, card titles and subject/topic names use **Title Case** (small
+  words like "of/and/the" stay lowercase); body text uses sentence case.
+  Technical names keep their correct form (TCP, DBMS, SQL, Java, IoT, ASP).
+  All 2,951 topic names, subject names, group names and MCQ topic labels in
+  `content.json` / `notes/*.json` / `mcqs.json` were normalised to this
+  standard; new content must follow it.
+- Login/Register pages have a dynamic gradient side panel whose content
+  differs per mode (Login: "Welcome Back" + streak/continue perks;
+  Sign Up: "Join MCA Study Wala" + benefits and 3 steps), with a sliding
+  tab pill, staggered perk/step animations and a compact stacked layout
+  on mobile. Reduced-motion preferences disable these animations.
 - Line height 1.55; fluid heading sizes with `clamp()` (hero up to 44px,
   section heads up to 30px).
 - Content column max-width 1240px, 18px side padding.
