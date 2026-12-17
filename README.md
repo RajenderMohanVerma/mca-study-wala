@@ -176,3 +176,5 @@ Made with ❤️ by **[Rajender Mohan Verma](https://github.com/RajenderMohanVer
 ⭐ If this helped your preparation, star the repository and share it with your classmates!
 
 </div>
+
+<!-- history + no negative marking -->
