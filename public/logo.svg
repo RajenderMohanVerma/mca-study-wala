@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="MCA Study Wala">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#16a34a"/>
+      <stop offset="1" stop-color="#14532d"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- open book -->
+  <path d="M256 150c-34-26-84-36-132-28v238c48-8 98 2 132 28 34-26 84-36 132-28V122c-48-8-98 2-132 28z" fill="#ffffff"/>
+  <path d="M256 150v238" stroke="#14532d" stroke-width="14" stroke-linecap="round"/>
+  <path d="M160 190c26-4 52 0 72 12M160 238c26-4 52 0 72 12M160 286c26-4 52 0 72 12M280 202c20-12 46-16 72-12M280 250c20-12 46-16 72-12M280 298c20-12 46-16 72-12" stroke="#16a34a" stroke-width="16" stroke-linecap="round" fill="none"/>
+  <!-- graduation cap -->
+  <path d="M256 58l150 62-150 62L106 120z" fill="#facc15"/>
+  <path d="M176 152v58c0 30 160 30 160 0v-58l-80 33z" fill="#eab308"/>
+  <path d="M406 120v92" stroke="#facc15" stroke-width="16" stroke-linecap="round"/>
+  <circle cx="406" cy="228" r="18" fill="#facc15"/>
+</svg>

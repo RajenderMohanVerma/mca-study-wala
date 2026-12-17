@@ -1,0 +1,13 @@
+{
+  "name": "mca-study-wala",
+  "version": "1.0.0",
+  "description": "MCA Study Wala — semester-wise notes, PYQs with answers, topic search and timed mock tests (PWA).",
+  "private": true,
+  "scripts": {
+    "dev": "node dev-server.js",
+    "build": "node scripts/generate-icons.js",
+    "start": "node dev-server.js"
+  },
+  "dependencies": { "pg": "^8.13.0" },
+  "engines": { "node": ">=18" }
+}
