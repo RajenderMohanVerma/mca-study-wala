@@ -52,7 +52,8 @@ async function finishPostLogin() {
       PROGRESS[p.pendingAction.itemKey] = {item_key:p.pendingAction.itemKey, kind:p.pendingAction.kind};
     } catch {}
   }
-  const dest = (p && p.returnHash) || '#/profile';
+  let dest = (p && p.returnHash) || '#/profile';
+  if (dest === '#/login' || dest === '#/signup') dest = '#/profile';
   if (location.hash === dest) router(); else location.hash = dest;
 }
 window.addEventListener('beforeinstallprompt', e => {
