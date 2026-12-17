@@ -56,9 +56,9 @@ function svgBox(x,y,w,h,label,sub='') {
   return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="#e8f5ec" stroke="#16a34a"/><text x="${x+w/2}" y="${y+h/2-(sub?4:-4)}" text-anchor="middle" font-size="13" font-weight="bold" fill="#14532d">${label}</text>${sub?`<text x="${x+w/2}" y="${y+h/2+14}" text-anchor="middle" font-size="11" fill="#5b6b60">${sub}</text>`:''}`;
 }
 function diagramFor(topic, subject) {
-  const t = (topic+' '+subject.name).toLowerCase();
+  const t = topic.toLowerCase(); const subj = subject.name.toLowerCase();
   let inner = null, title = '';
-  if (/osi|tcp\/ip|protocol suite|layer/.test(t) && /network/.test(subject.name.toLowerCase())) {
+  if (/\bosi\b|tcp\/ip protocol suite|reference model/.test(t) && /network/.test(subj)) {
     title='OSI vs TCP/IP layers';
     const osi=['Application','Presentation','Session','Transport','Network','Data Link','Physical'];
     inner = osi.map((l,i)=>svgBox(20,10+i*38,170,32,(7-i)+'. '+l)).join('') +
@@ -66,14 +66,14 @@ function diagramFor(topic, subject) {
       '<text x="105" y="292" text-anchor="middle" font-weight="bold">OSI (7 layers)</text><text x="345" y="292" text-anchor="middle" font-weight="bold">TCP/IP (4 layers)</text>';
     return wrapDiagram(title, inner, 450, 305);
   }
-  if (/tcp|handshake|connection management|transport layer protocol/.test(t)) {
+  if (/handshake|tcp connection|connection management/.test(t) && /network/.test(subj)) {
     title='TCP 3-way handshake';
     inner = svgBox(20,10,110,36,'Client')+svgBox(320,10,110,36,'Server')+
       arrow(130,80,320,110,'1. SYN (seq=x)')+arrow(320,150,130,180,'2. SYN+ACK (seq=y, ack=x+1)')+arrow(130,220,320,250,'3. ACK (ack=y+1)')+
       '<text x="225" y="292" text-anchor="middle">Connection established — data transfer can begin</text>';
     return wrapDiagram(title, inner, 450, 305);
   }
-  if (/er model|entity|relationship|e-?r diagram|generalization|specialization|aggregation/.test(t) && /database/.test(subject.name.toLowerCase())) {
+  if (/er model|e-?r diagram|entity-relationship|generalization|specialization|aggregation/.test(t) && /database/.test(subj)) {
     title='ER diagram basics';
     inner = svgBox(20,70,130,50,'Student','entity')+svgBox(300,70,130,50,'Course','entity')+
       `<polygon points="225,60 285,95 225,130 165,95" fill="#fef3c7" stroke="#f59e0b"/><text x="225" y="99" text-anchor="middle" font-weight="bold">Enrolls</text>`+
@@ -83,7 +83,7 @@ function diagramFor(topic, subject) {
       '<line x1="85" y1="48" x2="85" y2="70" stroke="#333"/><text x="225" y="165" text-anchor="middle">Rectangle = entity, Diamond = relationship, Ellipse = attribute</text>';
     return wrapDiagram(title, inner, 450, 180);
   }
-  if (/binary search tree|bst|binary tree|avl|tree traversal/.test(t)) {
+  if (/binary search tree|\bbst\b|\bavl\b/.test(t) || (/binary tree|tree traversal/.test(t) && /data|algorithm/.test(subj))) {
     title='Binary Search Tree (left &lt; root &lt; right)';
     const node=(x,y,v)=>`<circle cx="${x}" cy="${y}" r="22" fill="#e8f5ec" stroke="#16a34a"/><text x="${x}" y="${y+5}" text-anchor="middle" font-weight="bold">${v}</text>`;
     inner = '<line x1="225" y1="40" x2="125" y2="100" stroke="#333"/><line x1="225" y1="40" x2="325" y2="100" stroke="#333"/>'+
@@ -93,14 +93,14 @@ function diagramFor(topic, subject) {
       '<text x="225" y="238" text-anchor="middle">Inorder traversal: 20, 30, 40, 50, 60, 70, 80 (sorted)</text>';
     return wrapDiagram(title, inner, 450, 250);
   }
-  if (/process state|process management|scheduling|process concept|thread/.test(t) && /operating/.test(subject.name.toLowerCase())) {
+  if (/process state|process concept|scheduling criteria|scheduling algorithm/.test(t) && /operating/.test(subj)) {
     title='Process state diagram';
     inner = svgBox(10,80,90,44,'New')+svgBox(140,80,90,44,'Ready')+svgBox(270,80,100,44,'Running')+svgBox(270,10,100,44,'Waiting','I/O')+svgBox(140,170,90,44,'Terminated')+
       arrow(100,102,140,102,'admit')+arrow(230,95,270,95,'dispatch')+arrow(270,115,230,115,'timeout')+
       arrow(320,80,320,54,'I/O wait')+arrow(270,32,185,80,'I/O done')+arrow(300,124,230,185,'exit');
     return wrapDiagram(title, inner, 400, 230);
   }
-  if (/graph|spanning|shortest path|breadth|depth first/.test(t)) {
+  if (/\bgraphs?\b|spanning tree|shortest path|breadth.first|depth.first/.test(t) && !/cryptograph|graphic/.test(t)) {
     title='Graph example (vertices and weighted edges)';
     const node=(x,y,v)=>`<circle cx="${x}" cy="${y}" r="22" fill="#e8f5ec" stroke="#16a34a"/><text x="${x}" y="${y+5}" text-anchor="middle" font-weight="bold">${v}</text>`;
     inner = '<line x1="90" y1="60" x2="225" y2="40" stroke="#333"/><line x1="90" y1="60" x2="140" y2="170" stroke="#333"/>'+
@@ -109,13 +109,13 @@ function diagramFor(topic, subject) {
       node(90,60,'A')+node(225,40,'B')+node(360,70,'C')+node(140,170,'D')+node(300,170,'E');
     return wrapDiagram(title, inner, 450, 210);
   }
-  if (/normal form|normalization|functional depend/.test(t)) {
+  if (/normali[sz]ation|normal forms?\b/.test(t) && /database/.test(subj)) {
     title='Normalization flow';
     inner = ['1NF','2NF','3NF','BCNF'].map((l,i)=>svgBox(15+i*112,50,92,48,l,['atomic','no partial','no transitive','determinant=key'][i])).join('')+
       [0,1,2].map(i=>arrow(107+i*112,74,127+i*112,74,'')).join('');
     return wrapDiagram(title, inner, 465, 125);
   }
-  if (/stack|queue/.test(t)) {
+  if (/\bstacks?\b|\bqueues?\b/.test(t) && /data|algorithm|compiler/.test(subj)) {
     title='Stack (LIFO) vs Queue (FIFO)';
     inner = [0,1,2].map(i=>svgBox(40,30+i*42,110,36,['Top: 30','20','10'][i])).join('')+
       '<text x="95" y="175" text-anchor="middle" font-weight="bold">Stack — push/pop at top</text>'+
@@ -123,14 +123,14 @@ function diagramFor(topic, subject) {
       '<text x="335" y="135" text-anchor="middle" font-weight="bold">Queue — front out, rear in</text>';
     return wrapDiagram(title, inner, 465, 190);
   }
-  if (/deadlock|semaphore|synchronization|critical section/.test(t)) {
+  if (/semaphore|critical section/.test(t) && /operating/.test(subj)) {
     title='Critical section with semaphore';
     inner = svgBox(15,60,120,52,'Process A')+svgBox(165,60,130,52,'Critical Section','mutex = 0')+svgBox(325,60,120,52,'Process B','waiting')+
       arrow(135,86,165,86,'wait()')+arrow(325,86,295,86,'blocked')+
       '<text x="230" y="150" text-anchor="middle">signal() on exit wakes the waiting process</text>';
     return wrapDiagram(title, inner, 460, 170);
   }
-  if (/inheritance|polymorphism|class|object|interface|abstract/.test(t) && /java/.test(subject.name.toLowerCase())) {
+  if (/inheritance|polymorphism/.test(t) && /java|object oriented software/.test(subj)) {
     title='Inheritance example';
     inner = svgBox(165,15,130,46,'Animal','sound()')+svgBox(55,120,130,46,'Dog','sound(): Bark')+svgBox(275,120,130,46,'Cat','sound(): Meow')+
       '<line x1="150" y1="120" x2="215" y2="61" stroke="#333"/><line x1="310" y1="120" x2="245" y2="61" stroke="#333"/>'+
