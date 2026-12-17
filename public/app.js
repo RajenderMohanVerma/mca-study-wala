@@ -28,6 +28,33 @@ function renderAuth() {
   const b = document.getElementById('logoutBtn');
   if (b) b.onclick = async () => { await api('/api/logout',{method:'POST',body:'{}'}).catch(()=>{}); USER=null; PROGRESS={}; renderAuth(); location.hash='#/'; };
 }
+/* Login-gating: mock test, Mark as Read aur Bookmark bina login nahi chalenge.
+   Click par login page khulta hai; login ke baad wapas wahi page/action. */
+let pendingNotice = '';
+function requireLogin(action, returnHash, pendingAction) {
+  if (USER) return true;
+  const dest = returnHash || location.hash || '#/';
+  try { sessionStorage.setItem('postLogin', JSON.stringify({returnHash: dest, pendingAction: pendingAction || null})); } catch {}
+  pendingNotice = `🔒 Please log in first to ${action}. Notes and PYQs are free to read without login — mock tests, Mark as Read and Bookmark need an account so your progress stays saved.`;
+  if (location.hash === '#/login') router(); else location.hash = '#/login';
+  return false;
+}
+function peekPostLogin() {
+  try { return JSON.parse(sessionStorage.getItem('postLogin') || 'null'); } catch { return null; }
+}
+async function finishPostLogin() {
+  let p = null;
+  try { p = JSON.parse(sessionStorage.getItem('postLogin') || 'null'); sessionStorage.removeItem('postLogin'); } catch {}
+  pendingNotice = '';
+  if (p && p.pendingAction && USER) {
+    try {
+      await api('/api/progress', {method:'POST', body: JSON.stringify({itemKey:p.pendingAction.itemKey, kind:p.pendingAction.kind, value:true})});
+      PROGRESS[p.pendingAction.itemKey] = {item_key:p.pendingAction.itemKey, kind:p.pendingAction.kind};
+    } catch {}
+  }
+  const dest = (p && p.returnHash) || '#/profile';
+  if (location.hash === dest) router(); else location.hash = dest;
+}
 window.addEventListener('beforeinstallprompt', e => {
   e.preventDefault(); deferredInstall = e;
   document.getElementById('installBtn').classList.remove('hidden');
@@ -786,7 +813,7 @@ function viewSubject(code) {
   window.scrollTo(0,0);
 }
 async function toggleProgress(key, kind) {
-  if (!USER) { alert('Please log in to save progress and bookmarks.'); location.hash='#/login'; return; }
+  if (!USER) { requireLogin(kind==='read' ? 'mark this topic as read' : 'bookmark this topic', location.hash, {itemKey:key, kind}); return; }
   const remove = !!PROGRESS[key];
   await api('/api/progress',{method:'POST',body:JSON.stringify({itemKey:key,kind,remove,value:true})});
   if (remove) delete PROGRESS[key]; else PROGRESS[key]={item_key:key,kind};
@@ -901,7 +928,6 @@ function viewMockHome() {
   const totalMcq = Object.values(DATA.mcqCounts||{}).reduce((a,v)=>a+v,0);
   app.innerHTML = `${backLink('#/','home')}<h1>Mock Tests</h1>
     <p class="muted">Real concept-based questions for every subject (${totalMcq} questions in total) • Exactly 1 minute per question • 1 mark per question • +1 for correct • 0 for wrong/skipped (no negative marking) • instant result with unit-wise analysis and review. Retakes give fresh questions.</p>
-    ${USER?'':'<div class="error">You can take a mock test without login, but history is saved only for logged-in users. <a href="#/signup">Create a free account</a>.</div>'}
     ${[1,2,3].map(sem=>`<section class="section" style="margin-top:28px">${sectionHead('Semester '+sem,'')}<div class="grid">${DATA.mockCodes.filter(code=>subjectByCode(code).sem===sem).map(mockCard).join('')}</div></section>`).join('')}`;
 }
 function viewMockSetup(code) {
@@ -919,6 +945,7 @@ async function loadMcqs() {
   return MCQDATA;
 }
 async function startTest(code, count) {
+  if (!requireLogin('take a mock test', '#/mock/'+code)) return;
   app.innerHTML = '<div class="card">Loading questions…</div>';
   let pool;
   try { pool = (await loadMcqs())[code].map((q,i)=>({...q,id:i})); }
@@ -1045,7 +1072,7 @@ function viewAuth(mode) {
       </div>
       <h2>${isSignup?'Create your free account':'Login to your account'}</h2>
       <p class="muted auth-hint">${isSignup?'A unique username is generated automatically when you register — save it for next login.':'Use your username, Gmail/email or phone number with your password.'}</p>
-      <div id="authMsg" aria-live="polite"></div>
+      <div id="authMsg" aria-live="polite">${pendingNotice?`<div class="error">${esc(pendingNotice)}</div>`:''}</div>
       ${isSignup?`<div class="field"><label for="f-name">Full Name</label>
         <input id="f-name" type="text" name="name" required autocomplete="name" placeholder="e.g. Rajender Mohan Verma">
         <small class="field-err" data-err="name"></small></div>`:''}
@@ -1119,6 +1146,7 @@ function viewAuth(mode) {
         ? await api('/api/signup',{method:'POST',body:JSON.stringify({name,identifier,password})})
         : await api('/api/login',{method:'POST',body:JSON.stringify({login:identifier,password})});
       USER=data.user; renderAuth(); await loadUser();
+      const pending = peekPostLogin();
       if (isSignup) {
         app.innerHTML=`<div class="auth-wrap single"><div class="auth-card center">
           <img class="auth-logo" src="/logo.svg" alt="MCA Study Wala logo">
@@ -1127,13 +1155,14 @@ function viewAuth(mode) {
           <p class="username-big" id="newUsername">@${esc(data.username)}</p>
           <button class="btn secondary small" id="copyUser" type="button">Copy Username</button>
           <p class="muted">Save this username. Next time you can login with <strong>username + password</strong> — your email/phone also works. Your mock history, read topics and bookmarks stay tied to this account.</p>
-          <p><a class="btn" href="#/profile">Go to My Dashboard →</a></p>
+          <p><button class="btn" id="continueBtn" type="button">${pending?'Continue Where You Left →':'Go to My Dashboard →'}</button></p>
           <p><a href="#/">Start Studying</a></p></div></div>`;
+        document.getElementById('continueBtn').onclick = () => finishPostLogin();
         document.getElementById('copyUser').onclick = async ev => {
           try { await navigator.clipboard.writeText(data.username); ev.target.textContent='Copied ✓'; }
           catch { ev.target.textContent='Copy failed — note it manually'; }
         };
-      } else location.hash='#/profile';
+      } else await finishPostLogin();
     } catch(err){
       btn.disabled=false; btn.textContent = isSignup ? 'Create Free Account →' : 'Login →';
       const friendly = /invalid login/i.test(err.message)
@@ -1145,7 +1174,7 @@ function viewAuth(mode) {
   const first = form.querySelector('input'); if (first) first.focus({preventScroll:true});
 }
 async function viewProfile() {
-  if (!USER) { location.hash='#/login'; return; }
+  if (!USER) { requireLogin('view your dashboard and history', '#/profile'); return; }
   app.innerHTML='<div class="card dash-loading">Loading your dashboard…</div>';
   let attempts=[];
   try { attempts=(await api('/api/attempts')).attempts; } catch(e){ app.innerHTML=`<div class="error">${esc(e.message)}</div>`; return; }
@@ -1350,8 +1379,7 @@ function router() {
   else if (parts[0]==='pyq' && !parts[1]) viewPyqHome();
   else if (parts[0]==='pyq' && parts[2]===undefined) viewPyqList(parts[1]);
   else if (parts[0]==='pyq') viewPyq(parts[1], Number(parts[2]));
-  else if (parts[0]==='mock' && !parts[1]) viewMockHome();
-  else if (parts[0]==='mock') viewMockSetup(parts[1]);
+  else if (parts[0]==='mock') { if (!requireLogin('take a mock test', hash)) return; if (!parts[1]) viewMockHome(); else viewMockSetup(parts[1]); }
   else if (parts[0]==='search') viewSearch(query.get('q')||'');
   else if (parts[0]==='login') viewAuth('login');
   else if (parts[0]==='signup') viewAuth('signup');
