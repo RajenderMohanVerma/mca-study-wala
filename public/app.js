@@ -28,6 +28,78 @@ function renderAuth() {
   const b = document.getElementById('logoutBtn');
   if (b) b.onclick = async () => { await api('/api/logout',{method:'POST',body:'{}'}).catch(()=>{}); USER=null; PROGRESS={}; renderAuth(); location.hash='#/'; };
 }
+
+/* ---------- preferences: dark mode, reading size, search history, activity ---------- */
+const PREF = {
+  get(k,d){ try{ const v=localStorage.getItem('pref:'+k); return v===null?d:JSON.parse(v);}catch{return d;} },
+  set(k,v){ try{localStorage.setItem('pref:'+k,JSON.stringify(v));}catch{} }
+};
+function applyTheme(){
+  const dark = PREF.get('dark', window.matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  const b=document.getElementById('themeBtn'); if(b){ b.textContent = dark?'☀️':'🌙'; b.title = dark?'Light mode':'Dark mode'; }
+  const meta=document.querySelector('meta[name=theme-color]'); if(meta) meta.content = dark?'#0d1f14':'#2f8d46';
+}
+function applyFontSize(){
+  const fs = Math.min(22, Math.max(14, PREF.get('fontSize',16)));
+  document.documentElement.style.setProperty('--read-size', fs+'px');
+}
+const todayKey = (d=new Date()) => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+async function recordActivity(n=1){
+  if(!USER) return;
+  const key='activity:'+todayKey();
+  const cur = PROGRESS[key] && PROGRESS[key].value;
+  const count = (cur && typeof cur==='object' ? cur.count||0 : 0) + n;
+  PROGRESS[key]={item_key:key,kind:'activity',value:{count},updated_at:new Date().toISOString()};
+  try{ await api('/api/progress',{method:'POST',body:JSON.stringify({itemKey:key,kind:'activity',value:{count}})}); }catch{}
+}
+function activityDays(){
+  return new Set(Object.keys(PROGRESS).filter(k=>k.startsWith('activity:')).map(k=>k.slice(9)));
+}
+function streakCount(){
+  const days=activityDays(); let streak=0; const d=new Date();
+  if(!days.has(todayKey(d))) d.setDate(d.getDate()-1);
+  while(days.has(todayKey(d))){ streak++; d.setDate(d.getDate()-1); }
+  return streak;
+}
+function todayActivity(){ const v=PROGRESS['activity:'+todayKey()]?.value; return v&&typeof v==='object'?(v.count||0):0; }
+function settingVal(key,d){ const v=PROGRESS['setting:'+key]?.value; return v===undefined||v===true?d:v; }
+async function saveSetting(key,value){
+  PROGRESS['setting:'+key]={item_key:'setting:'+key,kind:'setting',value};
+  await api('/api/progress',{method:'POST',body:JSON.stringify({itemKey:'setting:'+key,kind:'setting',value})});
+}
+function rememberSearch(q){
+  q=q.trim(); if(!q) return;
+  const list=[q,...PREF.get('recentSearches',[]).filter(x=>x.toLowerCase()!==q.toLowerCase())].slice(0,8);
+  PREF.set('recentSearches',list);
+}
+function examInfo(readCount,totalTopics){
+  const dateStr = settingVal('examDate','');
+  if(!dateStr) return null;
+  const exam=new Date(dateStr+'T00:00:00'); const now=new Date(); now.setHours(0,0,0,0);
+  const days=Math.round((exam-now)/86400000);
+  const left=Math.max(0,totalTopics-readCount);
+  return {dateStr,days,left,perDay:days>0?Math.ceil(left/days):left};
+}
+function weakTopicsFrom(attempts){
+  const map=new Map();
+  (attempts||[]).forEach(a=>{
+    const us = a.unit_stats && typeof a.unit_stats==='object' ? a.unit_stats : {};
+    (us._wrong||[]).forEach(w=>{
+      const key=a.subject_code+'|'+w.topic;
+      const cur=map.get(key)||{code:a.subject_code,topic:w.topic,unit:w.unit,ids:[],count:0};
+      cur.count++; if(!cur.ids.includes(w.id)) cur.ids.push(w.id);
+      map.set(key,cur);
+    });
+  });
+  return [...map.values()].sort((a,b)=>b.count-a.count);
+}
+function toast(msg){
+  let el=document.getElementById('toast');
+  if(!el){ el=document.createElement('div'); el.id='toast'; document.body.appendChild(el); }
+  el.textContent=msg; el.classList.add('show');
+  clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove('show'),2600);
+}
 /* Login-gating: mock test, Mark as Read aur Bookmark bina login nahi chalenge.
    Click par login page khulta hai; login ke baad wapas wahi page/action. */
 let pendingNotice = '';
@@ -65,10 +137,16 @@ document.getElementById('installBtn').onclick = async () => {
   deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null;
   document.getElementById('installBtn').classList.add('hidden');
 };
+
+applyTheme(); applyFontSize();
+const themeBtn=document.getElementById('themeBtn');
+if(themeBtn) themeBtn.onclick=()=>{ PREF.set('dark', document.documentElement.dataset.theme!=='dark'); applyTheme(); };
+window.addEventListener('offline',()=>toast('📴 You are offline — saved notes and app still work.'));
+window.addEventListener('online',()=>toast('✅ Back online.'));
 document.getElementById('globalSearch').onsubmit = e => {
   e.preventDefault();
   const q = document.getElementById('searchInput').value.trim();
-  if (q) location.hash = '#/search?q=' + encodeURIComponent(q);
+  if (q) { rememberSearch(q); location.hash = '#/search?q=' + encodeURIComponent(q); }
 };
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-scroll]'); if (!a) return;
@@ -703,7 +781,20 @@ function viewHome() {
   const popular = DATA.subjects.filter(s=>s.sem===1);
   const catTile = (ico, bg, title, sub, attrs) =>
     `<a class="cat-tile" ${attrs}><span class="cat-ico" style="background:${bg}">${ico}</span>${title}<small>${sub}</small></a>`;
+
+  const readCount = Object.keys(PROGRESS).filter(k=>k.startsWith('read:')).length;
+  const exam = USER ? examInfo(readCount,totalTopics) : null;
+  const target = USER ? Number(settingVal('dailyTarget',5))||5 : 5;
+  const lastTopic = PREF.get('lastTopic',null);
+  const recentSearches = PREF.get('recentSearches',[]);
   app.innerHTML = `
+  ${USER?`<section class="today-strip">
+    <div><b>🔥 ${streakCount()}-day streak</b><span>Today: ${todayActivity()}/${target} activities</span>
+      <span class="mini-bar wide"><i style="width:${Math.min(100,todayActivity()/target*100)}%"></i></span></div>
+    ${exam?`<div><b>🎓 Exam in ${exam.days} day${exam.days===1?'':'s'}</b><span>${exam.left.toLocaleString('en-IN')} topics left • ~${exam.perDay}/day to finish</span></div>`
+          :`<div><b>🎓 Exam date not set</b><span><a href="#/profile">Set it in your dashboard</a> for a study plan</span></div>`}
+    ${lastTopic?`<div><b>▶ Continue reading</b><span><a href="${esc(lastTopic.href)}">${esc(lastTopic.title)}</a></span></div>`:''}
+  </section>`:''}
   <section class="hero">
     <div>
       <h1>Learn MCA, <em>Subject by Subject</em></h1>
@@ -713,7 +804,7 @@ function viewHome() {
         <button type="submit">Search</button>
       </form>
       <div class="hero-chips">
-        ${['Deadlock','TCP','Normalization','Semaphore','Graph','Inheritance'].map(t=>`<a href="#/search?q=${encodeURIComponent(t)}">${t}</a>`).join('')}
+        ${(recentSearches.length?recentSearches:['Deadlock','TCP','Normalization','Semaphore','Graph','Inheritance']).map(t=>`<a href="#/search?q=${encodeURIComponent(t)}">${recentSearches.length?'↺ ':''}${esc(t)}</a>`).join('')}
       </div>
       <div class="hero-stats">
         <div><b>${DATA.subjects.length}</b><span>Theory Subjects</span></div>
@@ -788,7 +879,7 @@ function viewHome() {
   const hs = document.getElementById('heroSearch');
   hs.onsubmit = e => { e.preventDefault();
     const q = document.getElementById('heroSearchInput').value.trim();
-    if (q) location.hash = '#/search?q=' + encodeURIComponent(q); };
+    if (q) { rememberSearch(q); location.hash = '#/search?q=' + encodeURIComponent(q); } };
   document.querySelectorAll('#semFilter .filter-btn').forEach(b => b.onclick = () => {
     document.querySelectorAll('#semFilter .filter-btn').forEach(x=>x.classList.toggle('active', x===b));
     const sem = b.dataset.sem;
@@ -817,7 +908,7 @@ async function toggleProgress(key, kind) {
   if (!USER) { requireLogin(kind==='read' ? 'mark this topic as read' : 'bookmark this topic', location.hash, {itemKey:key, kind}); return; }
   const remove = !!PROGRESS[key];
   await api('/api/progress',{method:'POST',body:JSON.stringify({itemKey:key,kind,remove,value:true})});
-  if (remove) delete PROGRESS[key]; else PROGRESS[key]={item_key:key,kind};
+  if (remove) delete PROGRESS[key]; else { PROGRESS[key]={item_key:key,kind}; recordActivity(1); }
   router();
 }
 function viewTopic(code, ui, ti) {
@@ -834,6 +925,12 @@ function viewTopic(code, ui, ti) {
     <div class="row">
       <button class="btn small ${PROGRESS[readKey]?'':'secondary'}" id="readBtn">${PROGRESS[readKey]?'✓ Marked as Read':'Mark as Read'}</button>
       <button class="btn small ${PROGRESS[bmKey]?'':'secondary'}" id="bmBtn">${PROGRESS[bmKey]?'★ Bookmarked':'☆ Bookmark'}</button>
+      <span class="read-tools">
+        <button class="btn small secondary" id="fontDown" title="Smaller text">A−</button>
+        <button class="btn small secondary" id="fontUp" title="Bigger text">A+</button>
+        <button class="btn small secondary" id="shareBtn">🔗 Share</button>
+        <button class="btn small secondary" id="printBtn">🖨 Print</button>
+      </span>
     </div>
     <div id="noteBody"><div class="card">Loading notes…</div></div>
     <div class="row spread">
@@ -842,6 +939,17 @@ function viewTopic(code, ui, ti) {
     </div>`;
   document.getElementById('readBtn').onclick=()=>toggleProgress(readKey,'read');
   document.getElementById('bmBtn').onclick=()=>toggleProgress(bmKey,'bookmark');
+  PREF.set('lastTopic',{href:location.hash,title:topic.t});
+  const setFs=d=>{ PREF.set('fontSize',Math.min(22,Math.max(14,PREF.get('fontSize',16)+d))); applyFontSize(); };
+  document.getElementById('fontDown').onclick=()=>setFs(-1);
+  document.getElementById('fontUp').onclick=()=>setFs(1);
+  document.getElementById('printBtn').onclick=()=>window.print();
+  document.getElementById('shareBtn').onclick=async()=>{
+    const url=location.href;
+    try{ if(navigator.share){ await navigator.share({title:topic.t+' — MCA Study Wala',url}); }
+      else { await navigator.clipboard.writeText(url); toast('🔗 Link copied — share it with your friends!'); } }
+    catch{}
+  };
   window.scrollTo(0,0);
   const hashAtStart = location.hash;
   loadNotes(code).then(()=>{
@@ -858,10 +966,35 @@ function viewPyqHome() {
     <p class="muted">Semester 1 subjects with detailed point-wise answers.</p>
     <div class="grid">${Object.keys(DATA.pyqs).map(code=>subjectCard(subjectByCode(code))).join('')}</div>`;
 }
+function pyqYears(q){ return [...new Set(((q.q||'')+' '+(q.source||'')).match(/20\d\d/g)||[])]; }
 function viewPyqList(code) {
   const s=subjectByCode(code); if(!s||!DATA.pyqs[code])return viewNotFound();
+  const years=[...new Set(DATA.pyqs[code].flatMap(pyqYears))].sort().reverse();
+  const topicCounts={};
+  DATA.pyqs[code].forEach(q=>{ if(q.topic) topicCounts[q.topic]=(topicCounts[q.topic]||0)+1; });
+  const renderList = year => {
+    const items = DATA.pyqs[code].map((q,i)=>({q,i})).filter(({q})=>!year||pyqYears(q).includes(year));
+    document.getElementById('pyqItems').innerHTML = items.length ? items.map(({q,i})=>{
+      const yrs=pyqYears(q);
+      const repeated = yrs.length>=2 || (q.topic && topicCounts[q.topic]>1);
+      return `<li style="margin:12px 0"><a href="#/pyq/${code}/${i}">${esc(q.q)}</a>
+        ${repeated?'<span class="badge hot">🔁 Repeated</span>':''}
+        ${yrs.map(y=>`<span class="badge">${y}</span>`).join(' ')}
+        <br><span class="muted" style="font-size:13px">${esc(q.source)}</span></li>`;
+    }).join('') : '<li class="muted">No questions found for this year.</li>';
+  };
   app.innerHTML = `${backLink('#/pyq','PYQ subjects')}<span class="code">${code}</span><h1>${esc(s.name)} — PYQs</h1>
-    <ol>${DATA.pyqs[code].map((q,i)=>`<li style="margin:12px 0"><a href="#/pyq/${code}/${i}">${esc(q.q)}</a><br><span class="muted" style="font-size:13px">${esc(q.source)}</span></li>`).join('')}</ol>`;
+    <p class="muted">${DATA.pyqs[code].length} questions. 🔁 Repeated = asked in more than one year/paper — revise these first.</p>
+    ${years.length?`<div class="filter-row" id="pyqYearFilter">
+      <button class="filter-btn active" data-year="">All Years</button>
+      ${years.map(y=>`<button class="filter-btn" data-year="${y}">${y}</button>`).join('')}
+    </div>`:''}
+    <ol id="pyqItems"></ol>`;
+  renderList('');
+  app.querySelectorAll('#pyqYearFilter .filter-btn').forEach(b=>b.onclick=()=>{
+    app.querySelectorAll('#pyqYearFilter .filter-btn').forEach(x=>x.classList.toggle('active',x===b));
+    renderList(b.dataset.year);
+  });
 }
 function pyqAnswer(s, q) {
   const entry = q.topic ? noteEntry(s.code, q.unit || 1, q.topic) : null;
@@ -920,10 +1053,18 @@ function viewSearch(q) {
     if (item.q.toLowerCase().includes(needle))
       results.push({type:'PYQ',title:item.q,href:`#/pyq/${code}/${i}`,sub:`${code} ${subjectByCode(code).name}`});
   }));
+  const recent=PREF.get('recentSearches',[]);
   app.innerHTML = `${backLink('#/','home')}<h1>Search results for "${esc(q)}"</h1>
+    <div class="hero-chips" style="margin:10px 0 4px">
+      ${['Deadlock','TCP Handshake','Normalization','Semaphore','Inheritance','Graph'].map(t=>`<a href="#/search?q=${encodeURIComponent(t)}">🔥 ${t}</a>`).join('')}
+    </div>
+    ${recent.length?`<p class="muted" style="margin:6px 0">Recent: ${recent.map(t=>`<a href="#/search?q=${encodeURIComponent(t)}">${esc(t)}</a>`).join(' • ')}
+      <button class="link-btn" id="clearRecent">clear</button></p>`:''}
     <p class="muted">${results.length} result(s) found. Tap any result to open it directly.</p>
     ${results.slice(0,200).map(r=>`<div class="card" style="margin:10px 0"><span class="badge">${r.type}</span>
       <a href="${r.href}" style="font-weight:700"> ${esc(r.title)}</a><div class="muted">${esc(r.sub)}</div></div>`).join('') || '<div class="card">No results. Try a shorter keyword like "TCP", "semaphore" or "graph".</div>'}`;
+  const cr=document.getElementById('clearRecent');
+  if(cr) cr.onclick=()=>{ PREF.set('recentSearches',[]); router(); };
 }
 function viewMockHome() {
   const totalMcq = Object.values(DATA.mcqCounts||{}).reduce((a,v)=>a+v,0);
@@ -945,7 +1086,16 @@ async function loadMcqs() {
   if (!MCQDATA) MCQDATA = await (await fetch('/mcqs.json')).json();
   return MCQDATA;
 }
-async function startTest(code, count) {
+async function startWeakPractice(code) {
+  if (!requireLogin('practice your weak questions', '#/profile')) return;
+  app.innerHTML = '<div class="card">Loading your weak questions…</div>';
+  let attempts=[];
+  try { attempts=(await api('/api/attempts')).attempts; } catch(e){ app.innerHTML=`<div class="error">${esc(e.message)}</div>`; return; }
+  const ids=[...new Set(weakTopicsFrom(attempts).filter(w=>w.code===code).flatMap(w=>w.ids))];
+  if(!ids.length){ toast('No weak questions saved for this subject yet.'); location.hash='#/profile'; return; }
+  startTest(code, Math.min(ids.length,45), ids);
+}
+async function startTest(code, count, onlyIds) {
   if (!requireLogin('take a mock test', '#/mock/'+code)) return;
   app.innerHTML = '<div class="card">Loading questions…</div>';
   let pool;
@@ -963,13 +1113,17 @@ async function startTest(code, count) {
       }
     } catch {}
   }
-  let fresh = shuffled(pool.filter(q=>!prevIds.includes(q.id)));
-  if (fresh.length < count) fresh = fresh.concat(shuffled(pool.filter(q=>prevIds.includes(q.id))));
+  let fresh;
+  if (onlyIds && onlyIds.length) fresh = shuffled(pool.filter(q=>onlyIds.includes(q.id)));
+  else {
+    fresh = shuffled(pool.filter(q=>!prevIds.includes(q.id)));
+    if (fresh.length < count) fresh = fresh.concat(shuffled(pool.filter(q=>prevIds.includes(q.id))));
+  }
   const questions = fresh.slice(0,count).map(q=>{
     const order = shuffled(q.options.map((_,i)=>i));
     return {...q, options: order.map(i=>q.options[i]), answer: order.indexOf(q.answer)};
   });
-  testState = {code, questions, answers:{}, marked:{}, current:0, secondsLeft:count*60, startedAt:Date.now()};
+  testState = {code, questions, answers:{}, marked:{}, current:0, secondsLeft:questions.length*60, startedAt:Date.now(), timeSpent:{}, qSince:Date.now(), weak:!!onlyIds};
   renderTest();
   clearInterval(timerId);
   timerId = setInterval(()=>{
@@ -980,6 +1134,9 @@ async function startTest(code, count) {
   },1000);
 }
 function fmtTime(sec){sec=Math.max(0,sec);return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');}
+function bankQuestionTime(t){
+  if(t && t.qSince){ t.timeSpent[t.current]=(t.timeSpent[t.current]||0)+Math.round((Date.now()-t.qSince)/1000); t.qSince=Date.now(); }
+}
 function renderTest() {
   const t=testState, q=t.questions[t.current], s=subjectByCode(t.code);
   app.innerHTML = `<div class="row spread"><div><span class="code">${t.code}</span> <strong>${esc(s.name)}</strong></div>
@@ -995,11 +1152,11 @@ function renderTest() {
       ${t.current<t.questions.length-1?'<button class="btn" id="nextBtn">Next →</button>':''}
       <button class="btn danger" id="submitBtn">Submit Test</button>
     </div></div>`;
-  app.querySelectorAll('.palette button').forEach(b=>b.onclick=()=>{t.current=Number(b.dataset.i);renderTest();});
+  app.querySelectorAll('.palette button').forEach(b=>b.onclick=()=>{bankQuestionTime(t);t.current=Number(b.dataset.i);renderTest();});
   app.querySelectorAll('[data-opt]').forEach(b=>b.onclick=()=>{t.answers[t.current]=Number(b.dataset.opt);renderTest();});
   const on=(id,fn)=>{const e=document.getElementById(id);if(e)e.onclick=fn;};
-  on('prevBtn',()=>{t.current--;renderTest();});
-  on('nextBtn',()=>{t.current++;renderTest();});
+  on('prevBtn',()=>{bankQuestionTime(t);t.current--;renderTest();});
+  on('nextBtn',()=>{bankQuestionTime(t);t.current++;renderTest();});
   on('markBtn',()=>{t.marked[t.current]=!t.marked[t.current];renderTest();});
   on('clearBtn',()=>{delete t.answers[t.current];renderTest();});
   on('submitBtn',()=>{if(confirm('Submit the test now?'))submitTest(false);});
@@ -1007,6 +1164,7 @@ function renderTest() {
 async function submitTest(auto) {
   clearInterval(timerId);
   const t=testState; if(!t)return;
+  bankQuestionTime(t);
   let correct=0,wrong=0,skipped=0; const unitStats={};
   t.questions.forEach((q,i)=>{
     unitStats[q.unit]=unitStats[q.unit]||{total:0,correct:0,wrong:0,skipped:0};
@@ -1019,11 +1177,16 @@ async function submitTest(auto) {
   const score=correct;
   const accuracy=Math.round(correct/total*1000)/10;
   const ids=t.questions.map(q=>q.id);
+  const wrongList=t.questions.map((q,i)=>({q,i})).filter(({q,i})=>t.answers[i]!==q.answer)
+    .map(({q})=>({id:q.id,topic:q.topic,unit:q.unit}));
+  unitStats._wrong=wrongList;
+  const totalTimeSec=Object.values(t.timeSpent||{}).reduce((a,b)=>a+b,0);
+  const avgTime=total?Math.round(totalTimeSec/total):0;
   localStorage.setItem('lastAttempt:'+t.code, JSON.stringify(ids));
   let savedMsg = USER ? '' : 'Login to save this attempt in your history.';
   if (USER) {
     try { await api('/api/attempts',{method:'POST',body:JSON.stringify({subjectCode:t.code,total,correct,wrong,skipped,unitStats,questionIds:ids})});
-      savedMsg='Attempt saved to your account history.'; }
+      savedMsg='Attempt saved to your account history.'; recordActivity(2); }
     catch(e){ savedMsg='Could not save attempt: '+e.message; }
   }
   const s=subjectByCode(t.code);
@@ -1035,21 +1198,29 @@ async function submitTest(auto) {
       <div class="stat"><b>${correct}</b>Correct</div>
       <div class="stat"><b>${wrong}</b>Wrong</div>
       <div class="stat"><b>${skipped}</b>Skipped</div>
+      <div class="stat"><b>${fmtTime(totalTimeSec)}</b>Time Taken</div>
+      <div class="stat"><b>${avgTime}s</b>Avg / Question</div>
     </div>
+    ${wrongList.length?`<section class="note-section exam-focus"><h2>🎯 Weak Topics to Revise</h2>
+      <ul>${[...new Set(wrongList.map(w=>w.topic))].map(tp=>`<li>${esc(tp)}</li>`).join('')}</ul>
+      <p class="muted">These are saved in your dashboard — practice only these questions again anytime.</p></section>`:''}
     <p class="muted">${esc(savedMsg)}</p>
     <section class="note-section"><h2>Unit-wise Performance</h2>
     <table><tr><th>Unit</th><th>Total</th><th>Correct</th><th>Wrong</th><th>Skipped</th></tr>
     ${Object.entries(unitStats).sort().map(([u,v])=>`<tr><td>Unit ${roman(Number(u))}</td><td>${v.total}</td><td>${v.correct}</td><td>${v.wrong}</td><td>${v.skipped}</td></tr>`).join('')}</table></section>
     <div class="row"><button class="btn" id="retakeBtn">Retake (Fresh Questions)</button>
+    ${wrongList.length?'<button class="btn secondary" id="weakBtn">🎯 Practice Weak Questions</button>':''}
     <a class="btn secondary" href="#/subject/${t.code}">Revise Topics</a>
     ${USER?'<a class="btn secondary" href="#/profile">View History</a>':''}</div>
     <h2>Answer Review</h2>
     ${t.questions.map((q,i)=>`<div class="card" style="margin:12px 0">
-      <p class="muted">Q${i+1} • Unit ${roman(q.unit)} • ${esc(q.topic)} • ${t.answers[i]===undefined?'Skipped':t.answers[i]===q.answer?'Correct (+1)':'Wrong (0)'}</p>
+      <p class="muted">Q${i+1} • Unit ${roman(q.unit)} • ${esc(q.topic)} • ${t.answers[i]===undefined?'Skipped':t.answers[i]===q.answer?'Correct (+1)':'Wrong (0)'} • ⏱ ${t.timeSpent[i]||0}s</p>
       <strong>${esc(q.q)}</strong>
       ${q.options.map((o,j)=>`<div class="option ${j===q.answer?'correct':(t.answers[i]===j?'wrong':'')}">${'ABCD'[j]}. ${esc(o)}${j===q.answer?' ✓':''}</div>`).join('')}
       <p class="muted">${esc(q.explanation)}</p></div>`).join('')}`;
   document.getElementById('retakeBtn').onclick=()=>startTest(t.code,total);
+  const wb=document.getElementById('weakBtn');
+  if(wb) wb.onclick=()=>startTest(t.code, Math.min(wrongList.length,45), wrongList.map(w=>w.id));
   testState=null; window.scrollTo(0,0);
 }
 function viewAuth(mode) {
@@ -1250,6 +1421,49 @@ async function viewProfile() {
         <strong class="subj-stat-avg">${a}%</strong></a>`;}).join('')}</div>
   </section>`:''}
   <section class="dash-card">
+    <div class="dash-card-head"><h2>🔥 Daily Streak &amp; Study Plan</h2><span class="code">${streakCount()}-day streak</span></div>
+    <p class="muted">Today: <strong>${todayActivity()}/${Number(settingVal('dailyTarget',5))||5}</strong> activities (read, bookmark or mock). Study daily to keep the streak alive.</p>
+    <div class="progress-bar"><i style="width:${Math.min(100,todayActivity()/(Number(settingVal('dailyTarget',5))||5)*100)}%"></i></div>
+    <div class="plan-grid">
+      <label>Daily target (activities)
+        <select id="targetSel">${[3,5,10,15,20].map(n=>`<option value="${n}" ${Number(settingVal('dailyTarget',5))===n?'selected':''}>${n} / day</option>`).join('')}</select></label>
+      <label>Exam date
+        <input type="date" id="examDate" value="${esc(settingVal('examDate',''))}"></label>
+      <button class="btn small" id="savePlan" type="button">Save Plan</button>
+    </div>
+    ${(()=>{const ex=examInfo(reads.length,totalTopics); return ex?`<p class="plan-note">🎓 Exam on <strong>${esc(ex.dateStr)}</strong> — <strong>${ex.days} days</strong> left, ${ex.left.toLocaleString('en-IN')} topics unread. Read about <strong>${ex.perDay} topics/day</strong> to finish the syllabus in time.</p>`:'<p class="muted">Set your exam date and we will calculate how many topics to read daily.</p>';})()}
+  </section>
+  ${(()=>{const weak=weakTopicsFrom(attempts); if(!weak.length) return '';
+    const byCode=[...new Set(weak.map(w=>w.code))];
+    return `<section class="dash-card">
+      <div class="dash-card-head"><h2>🎯 Weak Topics — Revise These</h2><span class="code">${weak.length} topics</span></div>
+      <p class="muted">Topics where your mock answers went wrong or were skipped. Practice only those questions again.</p>
+      <div class="dash-topics">${weak.slice(0,12).map(w=>{const s=subjectByCode(w.code);
+        return `<div class="dash-topic"><span class="dash-topic-ico" style="background:${paletteFor(w.code)}">${s?initialsFor(s.name):'?'}</span>
+        <span class="dash-topic-main"><b>${esc(w.topic)}</b><small>${esc(s?s.name:w.code)} • Unit ${roman(w.unit)} • missed ${w.count}×</small></span></div>`;}).join('')}</div>
+      <div class="row" style="margin-top:12px">${byCode.map(c=>`<button class="btn small secondary" data-weak="${esc(c)}">🎯 Practice ${esc(c)} Weak Questions</button>`).join('')}</div>
+    </section>`;})()}
+  ${attempts.length?`<section class="dash-card">
+    <div class="dash-card-head"><h2>🏆 Your Best Scores</h2></div>
+    <div class="dash-topics">${attempts.slice().sort((a,b)=>(b.correct/b.total)-(a.correct/a.total)).slice(0,5).map((a,i)=>{const s=subjectByCode(a.subject_code);
+      return `<div class="dash-topic"><span class="dash-topic-ico" style="background:${paletteFor(a.subject_code)}">${['🥇','🥈','🥉','4','5'][i]}</span>
+      <span class="dash-topic-main"><b>${esc(s?s.name:a.subject_code)} — ${a.correct}/${a.total} (${Math.round(a.correct/a.total*100)}%)</b>
+      <small>${new Date(a.created_at).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</small></span></div>`;}).join('')}</div>
+  </section>`:''}
+  <section class="dash-card">
+    <div class="dash-card-head"><h2>⚙️ Account Settings</h2></div>
+    <div class="plan-grid">
+      <label>Your name <input type="text" id="editName" value="${esc(USER.name)}" maxlength="60"></label>
+      <button class="btn small" id="saveName" type="button">Save Name</button>
+    </div>
+    <div class="plan-grid" style="margin-top:10px">
+      <label>Current password <input type="password" id="curPass" autocomplete="current-password"></label>
+      <label>New password <input type="password" id="newPass" autocomplete="new-password" placeholder="Minimum 6 characters"></label>
+      <button class="btn small secondary" id="changePass" type="button">Change Password</button>
+    </div>
+    <p class="muted" id="settingsMsg" aria-live="polite"></p>
+  </section>
+  <section class="dash-card">
     <div class="dash-card-head"><h2>🕘 Mock Test History</h2>
       ${attempts.length?`<label class="hist-filter">Subject
         <select id="histFilter"><option value="">All Subjects</option>${[...new Set(attempts.map(a=>a.subject_code))].map(c=>`<option value="${esc(c)}">${esc(c)} ${esc(subjectByCode(c)?.name||'')}</option>`).join('')}</select></label>`:''}
@@ -1270,6 +1484,26 @@ async function viewProfile() {
         :'<p class="muted">No topics marked read yet.</p>'}
     </section>
   </div>`;
+  const sp=document.getElementById('savePlan');
+  if(sp) sp.onclick=async()=>{ try{
+      await saveSetting('dailyTarget',Number(document.getElementById('targetSel').value));
+      await saveSetting('examDate',document.getElementById('examDate').value);
+      toast('✅ Study plan saved.'); router();
+    }catch(e){ toast('Could not save plan: '+e.message); } };
+  app.querySelectorAll('[data-weak]').forEach(b=>b.onclick=()=>startWeakPractice(b.dataset.weak));
+  const sn=document.getElementById('saveName');
+  if(sn) sn.onclick=async()=>{ const msg=document.getElementById('settingsMsg');
+    try{ const d=await api('/api/profile',{method:'POST',body:JSON.stringify({name:document.getElementById('editName').value})});
+      USER=d.user; renderAuth(); msg.textContent='✅ Name updated.'; toast('✅ Name updated.');
+    }catch(e){ msg.textContent='⚠ '+e.message; } };
+  const cp=document.getElementById('changePass');
+  if(cp) cp.onclick=async()=>{ const msg=document.getElementById('settingsMsg');
+    try{ await api('/api/profile',{method:'POST',body:JSON.stringify({
+        currentPassword:document.getElementById('curPass').value,
+        newPassword:document.getElementById('newPass').value})});
+      document.getElementById('curPass').value=''; document.getElementById('newPass').value='';
+      msg.textContent='✅ Password changed.'; toast('✅ Password changed.');
+    }catch(e){ msg.textContent='⚠ '+e.message; } };
   if (attempts.length){ renderHistory(attempts,''); const f=document.getElementById('histFilter'); if(f) f.onchange=()=>renderHistory(attempts,f.value); }
   window.scrollTo(0,0);
 }
@@ -1282,7 +1516,7 @@ function renderHistory(attempts, filterCode) {
   el.innerHTML = `<p class="muted">${list.length} attempt(s) • Average score ${avg}%</p>` + list.map(a=>{
     const s = subjectByCode(a.subject_code);
     const pct = Math.round(a.correct/a.total*100);
-    const units = a.unit_stats && typeof a.unit_stats==='object' ? Object.entries(a.unit_stats) : [];
+    const units = a.unit_stats && typeof a.unit_stats==='object' ? Object.entries(a.unit_stats).filter(([u])=>/^\d+$/.test(u)) : [];
     return `<details class="attempt-card">
       <summary>
         <span class="dash-topic-ico" style="background:${paletteFor(a.subject_code)}">${s?initialsFor(s.name):'?'}</span>
@@ -1302,6 +1536,27 @@ function renderHistory(attempts, filterCode) {
         <p><a class="btn secondary small" href="#/mock/${esc(a.subject_code)}">Retake This Subject →</a></p>
       </div></details>`;
   }).join('');
+}
+function viewBookmarks() {
+  if (!USER) { requireLogin('view your bookmarks', '#/bookmarks'); return; }
+  const entries = Object.entries(PROGRESS)
+    .sort((a,b)=>String(b[1].updated_at||'').localeCompare(String(a[1].updated_at||'')));
+  const bookmarks = entries.filter(([k])=>k.startsWith('bookmark:')).map(([k])=>k);
+  const reads = entries.filter(([k])=>k.startsWith('read:')).map(([k])=>k);
+  const row = key => { const [,code,ui,ti]=key.split(':'); const s=subjectByCode(code);
+    const t=s&&s.units[ui]&&s.units[ui].topics[ti]; if(!t) return '';
+    return `<a class="dash-topic" href="#/topic/${code}/${ui}/${ti}">
+      <span class="dash-topic-ico" style="background:${paletteFor(code)}">${initialsFor(s.name)}</span>
+      <span class="dash-topic-main"><b>${esc(t.t)}</b><small>${esc(s.name)} • Unit ${roman(Number(ui)+1)}</small></span>
+      <span class="dash-topic-go">→</span></a>`; };
+  app.innerHTML = `${backLink('#/profile','my dashboard')}<h1>★ My Bookmarks &amp; Reading</h1>
+    <section class="dash-card"><div class="dash-card-head"><h2>★ Bookmarked Topics</h2><span class="code">${bookmarks.length}</span></div>
+      ${bookmarks.length?`<div class="dash-topics">${bookmarks.map(row).join('')}</div>`
+        :'<p class="muted">No bookmarks yet. Open any topic and tap ☆ Bookmark to save it here for revision.</p>'}</section>
+    <section class="dash-card"><div class="dash-card-head"><h2>✓ Recently Read</h2><span class="code">${reads.length}</span></div>
+      ${reads.length?`<div class="dash-topics">${reads.slice(0,50).map(row).join('')}</div>`
+        :'<p class="muted">No topics marked read yet.</p>'}</section>`;
+  window.scrollTo(0,0);
 }
 function viewNotFound(){ app.innerHTML=`${backLink('#/','home')}<div class="card"><h1>Page Not Found</h1><p>The page you are looking for does not exist.</p></div>`; }
 
@@ -1384,6 +1639,7 @@ function router() {
   else if (parts[0]==='search') viewSearch(query.get('q')||'');
   else if (parts[0]==='login') viewAuth('login');
   else if (parts[0]==='signup') viewAuth('signup');
+  else if (parts[0]==='bookmarks') viewBookmarks();
   else if (parts[0]==='profile') { viewProfile().then(setupPolish); return; }
   else viewNotFound();
   setupPolish();

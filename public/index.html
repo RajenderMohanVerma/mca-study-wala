@@ -10,6 +10,7 @@
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
+<script>try{var d=JSON.parse(localStorage.getItem('pref:dark'));if(d===null)d=matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.theme=d?'dark':'light';}catch(e){}</script>
 <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -24,6 +25,7 @@
       <a href="#/">Courses</a>
       <a href="#/pyq">PYQs</a>
       <a href="#/mock">Mock Tests</a>
+      <button id="themeBtn" class="btn small secondary" type="button" title="Dark mode" aria-label="Toggle dark mode">🌙</button>
       <button id="installBtn" class="btn small hidden" type="button">Install App</button>
       <span id="authArea"></span>
     </nav>
@@ -37,6 +39,7 @@
       <a href="#/" data-scroll="sem-3">Semester 3</a>
       <a href="#/pyq">Previous Year Questions</a>
       <a href="#/mock">Mock Tests</a>
+      <a href="#/bookmarks">★ Bookmarks</a>
       <a href="#/profile">My History</a>
     </div>
   </nav>
@@ -64,6 +67,7 @@
   <a href="#/"><span>⌂</span>Home</a>
   <a href="#/pyq"><span>▤</span>PYQs</a>
   <a href="#/mock"><span>◷</span>Mock</a>
+  <a href="#/bookmarks"><span>★</span>Saved</a>
   <a href="#/profile"><span>◎</span>Profile</a>
 </nav>
 <script src="/app.js"></script>
