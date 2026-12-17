@@ -1,4 +1,4 @@
-const CACHE = 'mca-study-v15';
+const CACHE = 'mca-study-v16';
 const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/content.json', '/mcqs.json',
   '/manifest.webmanifest', '/logo.svg', '/icons/icon-192.png', '/icons/icon-512.png'];
 self.addEventListener('install', event => {

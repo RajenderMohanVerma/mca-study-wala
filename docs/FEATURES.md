@@ -96,8 +96,13 @@ progress saved server-side across devices.
 - **About** (`#/about`) — what the site offers, how to use it, and who made
   it, with live content totals.
 - **Contact** (`#/contact`) — GitHub Issues / repository / LinkedIn cards, a
-  message form that opens a prefilled GitHub issue (nothing is sent from the
-  page itself), and an FAQ.
+  message form (name, email, type, subject/topic, message) that emails the
+  message to rajendramohan7800@gmail.com via the free FormSubmit service
+  (professional subject line, table layout, reply-to = sender's email,
+  honeypot spam trap, client-side validation), and an FAQ. FormSubmit needs
+  a one-time activation: the first submission sends an activation email to
+  that inbox and the link in it must be clicked before messages are
+  delivered.
 - Subject, topic, PYQ, mock, search, login/signup, profile, and bookmarks
   pages as described above; every inner page has a top-left back link.
 

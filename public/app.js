@@ -1805,9 +1805,9 @@ function viewAbout() {
 function viewContact() {
   app.innerHTML = `${backLink('#/','home')}
   <section class="page-hero">
-    <span class="code">We Reply on GitHub &amp; LinkedIn</span>
+    <span class="code">Send Us a Message</span>
     <h1>Contact <em>Us</em></h1>
-    <p>Found a wrong answer? Want a new subject or feature? Or just want to say thank you? You can reach us in the simple ways below. The fastest way is GitHub — your message becomes a public issue that we can track and fix.</p>
+    <p>Found a wrong answer? Want a new subject or feature? Or just want to say thank you? You can reach us in the simple ways below. Fill the form below and your message will reach us directly by email. You can also reach us on GitHub or LinkedIn.</p>
   </section>
 
   <div class="contact-grid">
@@ -1826,8 +1826,12 @@ function viewContact() {
   </div>
 
   <section class="section">
-    ${sectionHead('Write Your Message Here','Fill this small form and press the button — it will open GitHub with your message already written. You only need to press "Submit" there (a free GitHub login is needed on that page).')}
-    <form class="contact-form" id="contactForm">
+    ${sectionHead('Write Your Message Here','Fill this small form and press Send. Your message will come to us by email, and we can reply to the email address you write below.')}
+    <form class="contact-form" id="contactForm" novalidate>
+      <label for="contactName">Your name *</label>
+      <input type="text" id="contactName" placeholder="Example: Rahul Kumar" autocomplete="name" maxlength="80">
+      <label for="contactEmail">Your email *</label>
+      <input type="email" id="contactEmail" placeholder="Example: rahul@gmail.com" autocomplete="email" maxlength="120">
       <label for="contactType">What is your message about?</label>
       <select id="contactType">
         <option>Wrong answer / mistake in notes</option>
@@ -1839,10 +1843,12 @@ function viewContact() {
       <label for="contactSubject">Subject / topic name (if any)</label>
       <input type="text" id="contactSubject" placeholder="Example: Computer Networks — TCP topic" autocomplete="off">
       <label for="contactMessage">Your message *</label>
-      <textarea id="contactMessage" placeholder="Write your message in simple words. If an answer is wrong, please write the topic name and what is wrong." required></textarea>
+      <textarea id="contactMessage" maxlength="3000" placeholder="Write your message in simple words. If an answer is wrong, please write the topic name and what is wrong." required></textarea>
+      <input type="text" id="contactHoney" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true" style="display:none">
       <p class="field-err" id="contactError" role="alert"></p>
-      <button class="btn big" type="submit" style="margin-top:10px">Send via GitHub →</button>
-      <p class="muted" style="margin:12px 0 0;font-size:14px">Your message opens on GitHub in a new tab. Nothing is sent from this page directly, so please press "Submit new issue" on GitHub to finish.</p>
+      <p class="contact-ok" id="contactSuccess" role="status" style="display:none"></p>
+      <button class="btn big" type="submit" id="contactSend" style="margin-top:10px">Send Message →</button>
+      <p class="muted" style="margin:12px 0 0;font-size:14px">Your message is sent by email to the MCA Study Wala team. Please write your correct email so we can reply to you.</p>
     </form>
   </section>
 
@@ -1861,22 +1867,54 @@ function viewContact() {
       <p>Yes. Open the website on your phone and tap "Install App" at the top. It will come on your home screen like a normal app.</p></details>
     </div>
   </section>`;
-  document.getElementById('contactForm').onsubmit = e => {
+  document.getElementById('contactForm').onsubmit = async e => {
     e.preventDefault();
+    const name = document.getElementById('contactName').value.trim();
+    const email = document.getElementById('contactEmail').value.trim();
     const type = document.getElementById('contactType').value;
     const subject = document.getElementById('contactSubject').value.trim();
     const message = document.getElementById('contactMessage').value.trim();
+    const honey = document.getElementById('contactHoney').value;
     const err = document.getElementById('contactError');
-    if (!message) { err.textContent = 'Please write your message first.'; return; }
+    const ok = document.getElementById('contactSuccess');
+    const btn = document.getElementById('contactSend');
+    ok.style.display = 'none';
+    if (honey) return; // spam bot trap
+    if (name.length < 2) { err.textContent = 'Please write your name.'; return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { err.textContent = 'Please write a correct email address, like rahul@gmail.com.'; return; }
+    if (message.length < 10) { err.textContent = 'Please write your message in a little more detail (at least 10 characters).'; return; }
     err.textContent = '';
-    const title = '[' + type + ']' + (subject ? ' ' + subject : '');
-    const body = '**Type:** ' + type + '\n' +
-      (subject ? '**Subject / topic:** ' + subject + '\n' : '') +
-      '\n**Message:**\n' + message + '\n\n_Sent from the MCA Study Wala contact page._';
-    const url = 'https://github.com/RajenderMohanVerma/mca-study-wala/issues/new' +
-      '?title=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(body);
-    window.open(url, '_blank', 'noopener');
-    toast('Opening GitHub with your message — press "Submit new issue" there.');
+    btn.disabled = true; btn.textContent = 'Sending…';
+    try {
+      const res = await fetch('https://formsubmit.co/ajax/rajendramohan7800@gmail.com', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({
+          name: name,
+          email: email,
+          'Message Type': type,
+          'Subject / Topic': subject || '-',
+          message: message,
+          _subject: 'MCA Study Wala Contact: [' + type + ']' + (subject ? ' ' + subject : '') + ' — from ' + name,
+          _template: 'table',
+          _captcha: 'false',
+          _honey: honey
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && String(data.success) === 'true') {
+        ok.textContent = '✅ Thank you, ' + name + '! Your message has been sent. We will reply to ' + email + ' soon.';
+        ok.style.display = 'block';
+        e.target.reset();
+        toast('✅ Message sent successfully!');
+      } else {
+        throw new Error(data.message || 'send failed');
+      }
+    } catch (ex) {
+      err.textContent = 'Sorry, your message could not be sent right now. Please try again in a few minutes, or contact us on GitHub / LinkedIn above.';
+    } finally {
+      btn.disabled = false; btn.textContent = 'Send Message →';
+    }
   };
   window.scrollTo(0,0);
 }

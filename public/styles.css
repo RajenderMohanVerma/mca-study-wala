@@ -567,6 +567,8 @@ html[data-theme=dark] .about-step .step-n{background:#1f7a3d}
 .contact-card .go{font-weight:800;color:var(--green)}
 .contact-form{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:24px;box-shadow:var(--shadow);max-width:720px;margin:16px 0}
 .contact-form textarea{width:100%;padding:11px 12px;border:1px solid var(--border);border-radius:9px;font-size:16px;background:var(--card);color:var(--text);font-family:inherit;resize:vertical;min-height:120px}
+.contact-ok{background:var(--green-soft);color:var(--green-dark);border:1px solid var(--green);border-radius:10px;padding:12px 14px;font-weight:700;margin:12px 0 0}
+html[data-theme=dark] .contact-ok{color:#86efac}
 .contact-form textarea:focus,.contact-form select:focus,.contact-form input:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px var(--green-soft)}
 .faq-list{display:grid;gap:10px;max-width:820px;margin:14px 0}
 .faq-list details{background:var(--card);border:1px solid var(--border);border-radius:13px;padding:15px 18px}
