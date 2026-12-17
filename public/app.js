@@ -27,6 +27,17 @@ function renderAuth() {
     : `<a href="#/login">Login</a> <a class="btn small" href="#/signup">Sign Up</a>`;
   const b = document.getElementById('logoutBtn');
   if (b) b.onclick = async () => { await api('/api/logout',{method:'POST',body:'{}'}).catch(()=>{}); USER=null; PROGRESS={}; renderAuth(); location.hash='#/'; };
+  const side = document.getElementById('sideAuth');
+  if (side) {
+    side.innerHTML = USER
+      ? `<p class="side-user">Logged in as <b>${esc(USER.name)}</b> (@${esc(USER.username)})</p>
+         <div class="side-auth"><a class="btn" href="#/profile">My Dashboard</a>
+         <button class="btn secondary" type="button" id="sideLogoutBtn">Logout</button></div>`
+      : `<div class="side-auth"><a class="btn" href="#/login">Login</a>
+         <a class="btn secondary" href="#/signup">Create Free Account</a></div>`;
+    const sb = document.getElementById('sideLogoutBtn');
+    if (sb) sb.onclick = async () => { closeSideMenu(); await api('/api/logout',{method:'POST',body:'{}'}).catch(()=>{}); USER=null; PROGRESS={}; renderAuth(); location.hash='#/'; };
+  }
 }
 
 /* ---------- preferences: dark mode, reading size, search history, activity ---------- */
@@ -155,6 +166,43 @@ document.addEventListener('click', e => {
   if (location.hash && location.hash !== '#/') { location.hash = '#/'; setTimeout(go, 120); }
   else { e.preventDefault(); go(); }
 });
+/* ---------- side menu (drawer) ---------- */
+const sideMenu = document.getElementById('sideMenu');
+const menuOverlay = document.getElementById('menuOverlay');
+const menuBtn = document.getElementById('menuBtn');
+function openSideMenu() {
+  if (!sideMenu) return;
+  sideMenu.classList.add('open');
+  sideMenu.setAttribute('aria-hidden', 'false');
+  if (menuBtn) { menuBtn.setAttribute('aria-expanded', 'true'); menuBtn.setAttribute('aria-label', 'Close menu'); }
+  if (menuOverlay) { menuOverlay.hidden = false; requestAnimationFrame(() => menuOverlay.classList.add('show')); }
+  document.body.classList.add('menu-open');
+  updateSideMenuActive();
+  const close = document.getElementById('menuClose');
+  if (close) close.focus();
+}
+function closeSideMenu() {
+  if (!sideMenu || !sideMenu.classList.contains('open')) return;
+  sideMenu.classList.remove('open');
+  sideMenu.setAttribute('aria-hidden', 'true');
+  if (menuBtn) { menuBtn.setAttribute('aria-expanded', 'false'); menuBtn.setAttribute('aria-label', 'Open menu'); }
+  if (menuOverlay) { menuOverlay.classList.remove('show'); setTimeout(() => { menuOverlay.hidden = true; }, 300); }
+  document.body.classList.remove('menu-open');
+  if (menuBtn) menuBtn.focus();
+}
+function updateSideMenuActive() {
+  const route = (location.hash || '#/').slice(2).split(/[/?]/)[0] || '';
+  document.querySelectorAll('.side-link').forEach(a =>
+    a.classList.toggle('active', a.dataset.route === route));
+}
+if (menuBtn) menuBtn.onclick = () =>
+  sideMenu && sideMenu.classList.contains('open') ? closeSideMenu() : openSideMenu();
+const menuCloseBtn = document.getElementById('menuClose');
+if (menuCloseBtn) menuCloseBtn.onclick = closeSideMenu;
+if (menuOverlay) menuOverlay.onclick = closeSideMenu;
+if (sideMenu) sideMenu.addEventListener('click', e => { if (e.target.closest('a')) closeSideMenu(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSideMenu(); });
+
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
 
 /* ---------- diagrams (inline SVG) ---------- */
@@ -1558,6 +1606,280 @@ function viewBookmarks() {
         :'<p class="muted">No topics marked read yet.</p>'}</section>`;
   window.scrollTo(0,0);
 }
+/* ---------- new pages: syllabus / study material / about / contact ---------- */
+function totals() {
+  return {
+    subjects: DATA.subjects.length,
+    topics: DATA.subjects.reduce((a,s)=>a+topicCount(s),0),
+    pyqs: Object.values(DATA.pyqs).reduce((a,v)=>a+v.length,0),
+    mcqs: Object.values(DATA.mcqCounts||{}).reduce((a,v)=>a+v,0)
+  };
+}
+function viewSyllabus() {
+  const t = totals();
+  app.innerHTML = `${backLink('#/','home')}
+  <section class="page-hero">
+    <span class="code">Full MCA Syllabus</span>
+    <h1>MCA <em>Syllabus</em></h1>
+    <p>This is the full MCA syllabus in one PDF — all subjects and all units, semester by semester. You can read it right here on this page, open it in a new tab, or download it and keep it on your phone. It is free, like everything on MCA Study Wala.</p>
+    <div class="row">
+      <a class="btn big" href="/MCA-Syllabus.pdf" download="MCA-Syllabus.pdf">⬇ Download Syllabus PDF</a>
+      <a class="btn big secondary" href="/MCA-Syllabus.pdf" target="_blank" rel="noopener">Open PDF in New Tab</a>
+    </div>
+    <div class="page-stats">
+      <div><b>204</b><span>Pages in PDF</span></div>
+      <div><b>2.2 MB</b><span>PDF Size</span></div>
+      <div><b>${t.subjects}</b><span>Theory Subjects</span></div>
+      <div><b>${t.topics.toLocaleString('en-IN')}</b><span>Topics with Notes</span></div>
+    </div>
+  </section>
+
+  <section class="section" style="margin-top:0">
+    ${sectionHead('Read the Syllabus Here','Scroll inside the box below to read every page. On a phone, you can also pinch to zoom.')}
+    <div class="pdf-viewer">
+      <iframe src="/MCA-Syllabus.pdf#view=FitH" title="MCA Syllabus PDF — read online" loading="lazy"></iframe>
+      <div class="pdf-fallback">
+        <span>If the PDF does not open in the box above, use these buttons:</span>
+        <span class="row">
+          <a class="btn small" href="/MCA-Syllabus.pdf" target="_blank" rel="noopener">Open PDF</a>
+          <a class="btn small secondary" href="/MCA-Syllabus.pdf" download="MCA-Syllabus.pdf">⬇ Download</a>
+        </span>
+      </div>
+    </div>
+  </section>
+
+  ${[1,2,3].map(sem=>`<section class="section">
+    ${sectionHead('Semester '+sem+' Subjects', DATA.subjects.filter(s=>s.sem===sem).length+' theory subjects — tap any subject to read its notes unit by unit.')}
+    <div class="syllabus-list">
+    ${DATA.subjects.filter(s=>s.sem===sem).map(s=>`<a class="syllabus-row" href="#/subject/${s.code}">
+      <span class="syllabus-ico" style="background:${paletteFor(s.code)}">${initialsFor(s.name)}</span>
+      <span class="syllabus-main"><b>${esc(s.name)}</b>
+      <small>${s.code} • ${s.units.length} units • ${topicCount(s)} topics${DATA.pyqs[s.code]?` • ${DATA.pyqs[s.code].length} PYQs`:''}${DATA.mcqCounts&&DATA.mcqCounts[s.code]?` • ${DATA.mcqCounts[s.code]} mock MCQs`:''}</small></span>
+      <span class="syllabus-go">→</span></a>`).join('')}
+    </div>
+  </section>`).join('')}
+
+  <section class="section">
+    ${sectionHead('Semester 4','')}
+    <div class="card"><strong>Dissertation (Major Project)</strong>
+    <p class="muted" style="margin-bottom:0">Semester 4 has no theory subjects and no written exams — it is only the dissertation (major project). That is why this website has notes for Semesters 1 to 3.</p></div>
+  </section>`;
+  window.scrollTo(0,0);
+}
+function materialCard(s) {
+  const pyq = DATA.pyqs[s.code], mock = DATA.mcqCounts && DATA.mcqCounts[s.code];
+  return `<div class="material-card" data-sem="${s.sem}" data-search="${esc((s.name+' '+s.code).toLowerCase())}">
+    <a class="thumb" href="#/subject/${s.code}" style="background:${paletteFor(s.code)}" aria-label="${esc(s.name)} notes"><span class="thumb-init">${initialsFor(s.name)}</span><span class="thumb-code">${s.code}</span></a>
+    <div class="material-body">
+      <h3><a href="#/subject/${s.code}">${esc(s.name)}</a></h3>
+      <div class="course-meta"><span>▤ ${topicCount(s)} topics</span><span>▦ ${s.units.length} units</span>${mock?`<span>◷ ${mock} MCQs</span>`:''}</div>
+      <div class="course-tags"><span class="code">Semester ${s.sem}</span>${pyq?`<span class="badge">${pyq.length} PYQs</span>`:''}<span class="badge">Free Notes</span></div>
+      <div class="material-actions">
+        <a class="btn" href="#/subject/${s.code}">Notes</a>
+        ${pyq?`<a class="btn secondary" href="#/pyq/${s.code}">PYQs</a>`:`<span class="btn-disabled" title="PYQs are available for Semester 1 subjects right now">No PYQ Yet</span>`}
+        ${mock?`<a class="btn secondary" href="#/mock/${s.code}">Mock Test</a>`:''}
+      </div>
+    </div></div>`;
+}
+function viewStudyMaterial() {
+  const t = totals();
+  app.innerHTML = `${backLink('#/','home')}
+  <section class="page-hero">
+    <span class="code">All Subjects in One Place</span>
+    <h1>Study <em>Material</em></h1>
+    <p>Everything for your MCA exams is here: easy notes for all ${t.subjects} subjects, previous-year questions (PYQs) with answers, and mock tests. Notes and PYQs are free to read — no login needed. Mock tests need a free login so your scores stay saved.</p>
+    <div class="page-stats">
+      <div><b>${t.subjects}</b><span>Theory Subjects</span></div>
+      <div><b>${t.topics.toLocaleString('en-IN')}</b><span>Topic Notes</span></div>
+      <div><b>${t.pyqs}</b><span>PYQs Answered</span></div>
+      <div><b>${t.mcqs.toLocaleString('en-IN')}</b><span>Mock MCQs</span></div>
+    </div>
+  </section>
+  <div class="material-search">
+    <input id="materialSearch" type="search" placeholder="Search a subject — try &quot;Java&quot;, &quot;DBMS&quot;, &quot;MCA-103&quot;…" autocomplete="off" aria-label="Search subjects">
+  </div>
+  <div class="filter-row" id="materialSemFilter">
+    ${[0,1,2,3].map(n=>`<button class="filter-btn ${n===0?'active':''}" data-sem="${n}">${n===0?'All Semesters':'Semester '+n}</button>`).join('')}
+  </div>
+  <p class="muted" id="materialCount"></p>
+  <div id="materialSections">
+  ${[1,2,3].map(sem=>`<section class="section" data-sem-block="${sem}" style="margin-top:26px">
+    ${sectionHead('Semester '+sem, DATA.subjects.filter(s=>s.sem===sem).length+' subjects')}
+    <div class="grid">${DATA.subjects.filter(s=>s.sem===sem).map(materialCard).join('')}</div>
+  </section>`).join('')}
+  </div>
+  <div class="card hidden" id="materialEmpty"><strong>No subject found.</strong>
+  <p class="muted" style="margin-bottom:0">Try a shorter word, like "Java" or "Network", or choose "All Semesters" above.</p></div>
+  <section class="section">
+    ${sectionHead('Semester 4','')}
+    <div class="card"><strong>Dissertation (Major Project)</strong>
+    <p class="muted" style="margin-bottom:0">Semester 4 has no theory subjects — it is dissertation only, so there is no study material for it here.</p></div>
+  </section>`;
+  let semFilter = '0';
+  const applyFilter = () => {
+    const q = document.getElementById('materialSearch').value.trim().toLowerCase();
+    let shown = 0;
+    app.querySelectorAll('.material-card').forEach(card => {
+      const ok = (semFilter==='0' || card.dataset.sem===semFilter) && (!q || card.dataset.search.includes(q));
+      card.style.display = ok ? '' : 'none';
+      if (ok) shown++;
+    });
+    app.querySelectorAll('[data-sem-block]').forEach(block => {
+      const any = [...block.querySelectorAll('.material-card')].some(c=>c.style.display!=='none');
+      block.style.display = any ? '' : 'none';
+    });
+    document.getElementById('materialEmpty').classList.toggle('hidden', shown>0);
+    document.getElementById('materialCount').textContent =
+      shown + ' of ' + t.subjects + ' subjects shown' + (q ? ' for "' + q + '"' : '');
+  };
+  document.getElementById('materialSearch').addEventListener('input', applyFilter);
+  app.querySelectorAll('#materialSemFilter .filter-btn').forEach(b => b.onclick = () => {
+    app.querySelectorAll('#materialSemFilter .filter-btn').forEach(x=>x.classList.toggle('active', x===b));
+    semFilter = b.dataset.sem;
+    applyFilter();
+  });
+  applyFilter();
+  window.scrollTo(0,0);
+}
+function viewAbout() {
+  const t = totals();
+  app.innerHTML = `${backLink('#/','home')}
+  <section class="page-hero">
+    <span class="code">About This Website</span>
+    <h1>About MCA Study <em>Wala</em></h1>
+    <p>MCA Study Wala is a free study website made for MCA students. Many students find MCA books hard to read, so here every topic is written in very simple words — even if you are reading a subject for the first time, you can understand it step by step.</p>
+    <div class="row">
+      <a class="btn big" href="#/study-material">Start Studying</a>
+      <a class="btn big secondary" href="#/syllabus">See the Syllabus</a>
+    </div>
+    <div class="page-stats">
+      <div><b>${t.subjects}</b><span>Theory Subjects</span></div>
+      <div><b>${t.topics.toLocaleString('en-IN')}</b><span>Topic Notes</span></div>
+      <div><b>${t.pyqs}</b><span>PYQs Answered</span></div>
+      <div><b>${t.mcqs.toLocaleString('en-IN')}</b><span>Mock MCQs</span></div>
+    </div>
+  </section>
+
+  <section class="section" style="margin-top:0">
+    ${sectionHead('Who Is This For?','')}
+    <div class="card"><p style="margin:0">This website is for MCA students of Semester 1, 2 and 3 who want to prepare for exams in a simple way. You do not need to buy any book or course. Open your subject, read the topics one by one, see the questions asked in past exams (PYQs), and then test yourself with a mock test. Semester 4 is only a dissertation (major project), so it has no theory subjects here.</p></div>
+  </section>
+
+  <section class="section">
+    ${sectionHead('What You Get Here','Everything is free. Notes and PYQs open without login.')}
+    <div class="feature-grid">
+      <div class="feature"><div class="f-ico">▤</div><h3>Easy Notes for ${t.subjects} Subjects</h3><p>${t.topics.toLocaleString('en-IN')} topics in simple language, unit by unit — definition, point-wise explanation, example, advantages and limitations.</p></div>
+      <div class="feature"><div class="f-ico">✎</div><h3>${t.pyqs} PYQs with Answers</h3><p>Questions asked in previous exams, with full point-wise answers. Questions asked again and again are marked, so you revise them first.</p></div>
+      <div class="feature"><div class="f-ico">◷</div><h3>${t.mcqs.toLocaleString('en-IN')} Mock Test MCQs</h3><p>Timed tests with 1 minute per question and no negative marking. Every retake gives you fresh questions.</p></div>
+      <div class="feature"><div class="f-ico">◎</div><h3>Your Progress Stays Saved</h3><p>With a free account, your mock scores, read topics, bookmarks and daily study streak stay saved on any device.</p></div>
+      <div class="feature"><div class="f-ico">★</div><h3>Bookmarks &amp; Weak Topics</h3><p>Save hard topics for revision, and practise only the questions you got wrong in past mock tests.</p></div>
+      <div class="feature"><div class="f-ico">▦</div><h3>Dark Mode &amp; Installable App</h3><p>Read comfortably at night with dark mode, or install MCA Study Wala on your phone like a normal app.</p></div>
+    </div>
+  </section>
+
+  <section class="section">
+    ${sectionHead('How to Study Here','Three simple steps.')}
+    <div class="about-steps">
+      <div class="about-step"><div class="step-n">1</div><h3>Read the Notes</h3><p>Pick your semester and subject from <a href="#/study-material">Study Material</a>, then read the topics one by one. Mark topics as read as you finish them.</p></div>
+      <div class="about-step"><div class="step-n">2</div><h3>See Past Exam Questions</h3><p>Open the <a href="#/pyq">PYQs</a> of your subject and read the answers. This tells you what kind of questions come in the real exam.</p></div>
+      <div class="about-step"><div class="step-n">3</div><h3>Give a Mock Test</h3><p>Take a timed <a href="#/mock">mock test</a>, see your score unit by unit, and revise the topics where you lost marks.</p></div>
+    </div>
+  </section>
+
+  <section class="section">
+    ${sectionHead('Who Made This?','')}
+    <div class="maker-card">
+      <div class="maker-avatar" aria-hidden="true">RV</div>
+      <div class="maker-main">
+        <h3>Rajender Mohan Verma</h3>
+        <p>An MCA student who made this website so that he and other MCA students can study every subject in simple words, in one free place. The full code of this website is open for everyone to see on GitHub.</p>
+      </div>
+      <div class="row">
+        <a class="btn" href="https://github.com/RajenderMohanVerma/mca-study-wala" target="_blank" rel="noopener">View on GitHub</a>
+        <a class="btn secondary" href="#/contact">Contact</a>
+      </div>
+    </div>
+  </section>`;
+  window.scrollTo(0,0);
+}
+function viewContact() {
+  app.innerHTML = `${backLink('#/','home')}
+  <section class="page-hero">
+    <span class="code">We Reply on GitHub &amp; LinkedIn</span>
+    <h1>Contact <em>Us</em></h1>
+    <p>Found a wrong answer? Want a new subject or feature? Or just want to say thank you? You can reach us in the simple ways below. The fastest way is GitHub — your message becomes a public issue that we can track and fix.</p>
+  </section>
+
+  <div class="contact-grid">
+    <a class="contact-card" href="https://github.com/RajenderMohanVerma/mca-study-wala/issues" target="_blank" rel="noopener">
+      <div class="f-ico">✎</div><h3>Report a Problem / Give a Suggestion</h3>
+      <p>Open a GitHub issue for a wrong answer, a bug, or a new feature idea. This is the best way to contact us.</p>
+      <span class="go">Open GitHub Issues →</span></a>
+    <a class="contact-card" href="https://github.com/RajenderMohanVerma/mca-study-wala" target="_blank" rel="noopener">
+      <div class="f-ico">⌘</div><h3>GitHub Repository</h3>
+      <p>See the full code of MCA Study Wala. Students who code can also help improve it.</p>
+      <span class="go">View the Code →</span></a>
+    <a class="contact-card" href="https://www.linkedin.com/in/rajender-mohan-verma-10418432a" target="_blank" rel="noopener">
+      <div class="f-ico">in</div><h3>LinkedIn</h3>
+      <p>Connect with Rajender Mohan Verma, the maker of MCA Study Wala, on LinkedIn.</p>
+      <span class="go">Open LinkedIn Profile →</span></a>
+  </div>
+
+  <section class="section">
+    ${sectionHead('Write Your Message Here','Fill this small form and press the button — it will open GitHub with your message already written. You only need to press "Submit" there (a free GitHub login is needed on that page).')}
+    <form class="contact-form" id="contactForm">
+      <label for="contactType">What is your message about?</label>
+      <select id="contactType">
+        <option>Wrong answer / mistake in notes</option>
+        <option>Problem in the website (bug)</option>
+        <option>New feature suggestion</option>
+        <option>Request for a new subject or PYQs</option>
+        <option>Other</option>
+      </select>
+      <label for="contactSubject">Subject / topic name (if any)</label>
+      <input type="text" id="contactSubject" placeholder="Example: Computer Networks — TCP topic" autocomplete="off">
+      <label for="contactMessage">Your message *</label>
+      <textarea id="contactMessage" placeholder="Write your message in simple words. If an answer is wrong, please write the topic name and what is wrong." required></textarea>
+      <p class="field-err" id="contactError" role="alert"></p>
+      <button class="btn big" type="submit" style="margin-top:10px">Send via GitHub →</button>
+      <p class="muted" style="margin:12px 0 0;font-size:14px">Your message opens on GitHub in a new tab. Nothing is sent from this page directly, so please press "Submit new issue" on GitHub to finish.</p>
+    </form>
+  </section>
+
+  <section class="section">
+    ${sectionHead('Common Questions','Quick answers before you write to us.')}
+    <div class="faq-list">
+      <details><summary>Is MCA Study Wala really free?</summary>
+      <p>Yes, fully free. Notes, PYQs and mock tests cost nothing. A free account only saves your scores, bookmarks and reading progress.</p></details>
+      <details><summary>Do I need to log in to read notes?</summary>
+      <p>No. Notes and PYQs open without login. Login is needed only for mock tests, Mark as Read and Bookmark, so that your progress stays saved in your account.</p></details>
+      <details><summary>Why do only some subjects have PYQs?</summary>
+      <p>Right now PYQs with answers are ready for the 5 Semester 1 subjects. Notes and mock tests are ready for all subjects, and more PYQs will be added over time.</p></details>
+      <details><summary>Is there negative marking in mock tests?</summary>
+      <p>No. Every question is 1 mark: +1 for a correct answer, 0 for wrong or skipped. You get exactly 1 minute per question.</p></details>
+      <details><summary>Can I install this website as an app?</summary>
+      <p>Yes. Open the website on your phone and tap "Install App" at the top. It will come on your home screen like a normal app.</p></details>
+    </div>
+  </section>`;
+  document.getElementById('contactForm').onsubmit = e => {
+    e.preventDefault();
+    const type = document.getElementById('contactType').value;
+    const subject = document.getElementById('contactSubject').value.trim();
+    const message = document.getElementById('contactMessage').value.trim();
+    const err = document.getElementById('contactError');
+    if (!message) { err.textContent = 'Please write your message first.'; return; }
+    err.textContent = '';
+    const title = '[' + type + ']' + (subject ? ' ' + subject : '');
+    const body = '**Type:** ' + type + '\n' +
+      (subject ? '**Subject / topic:** ' + subject + '\n' : '') +
+      '\n**Message:**\n' + message + '\n\n_Sent from the MCA Study Wala contact page._';
+    const url = 'https://github.com/RajenderMohanVerma/mca-study-wala/issues/new' +
+      '?title=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(body);
+    window.open(url, '_blank', 'noopener');
+    toast('Opening GitHub with your message — press "Submit new issue" there.');
+  };
+  window.scrollTo(0,0);
+}
 function viewNotFound(){ app.innerHTML=`${backLink('#/','home')}<div class="card"><h1>Page Not Found</h1><p>The page you are looking for does not exist.</p></div>`; }
 
 /* ---------- animations & interactive polish ---------- */
@@ -1592,7 +1914,7 @@ function setupPolish() {
     hero.after(bar);
   }
   // scroll-reveal for sections & cards
-  const targets = app.querySelectorAll('.section, .course-card, .cat-tile, .feature, .note-section, .dash-card, .dash-stat, .auth-perk, .topic-list li');
+  const targets = app.querySelectorAll('.section, .course-card, .cat-tile, .feature, .note-section, .dash-card, .dash-stat, .auth-perk, .topic-list li, .material-card, .contact-card, .about-step');
   if (reduceMotion || !('IntersectionObserver' in window)) {
     targets.forEach(el=>el.classList.add('revealed'));
   } else {
@@ -1637,6 +1959,7 @@ function setPageMeta(title, desc, canonicalPath) {
 }
 function router() {
   clearInterval(timerId);
+  updateSideMenuActive();
   const hash = location.hash || '#/';
   const [pathPart, queryPart] = hash.slice(1).split('?');
   const parts = pathPart.split('/').filter(Boolean);
@@ -1662,6 +1985,14 @@ function router() {
       'Timed MCA mock tests: 1 minute per question, 1 mark each, no negative marking, fresh questions on retake.',
       s?'/mock/'+s.code:'/#/mock');
     if (!requireLogin('take a mock test', hash)) return; if (!parts[1]) viewMockHome(); else viewMockSetup(parts[1]); }
+  else if (parts[0]==='syllabus') { setPageMeta('MCA Syllabus — Read Online & Download Full Syllabus PDF | MCA Study Wala',
+      'Full MCA syllabus PDF: read it online on this page or download it free. Semester-wise subject list for Semesters 1 to 3 with units and topics.', '/syllabus'); viewSyllabus(); }
+  else if (parts[0]==='study-material') { setPageMeta('MCA Study Material — Notes, PYQs & Mock Tests for All Subjects | MCA Study Wala',
+      'Free MCA study material for all 50 subjects: easy notes, PYQs with answers and timed mock tests, organised semester-wise.', '/study-material'); viewStudyMaterial(); }
+  else if (parts[0]==='about') { setPageMeta('About MCA Study Wala — Free MCA Notes in Simple Language',
+      'MCA Study Wala is a free website for MCA students: 50 subjects, simple-language notes, PYQs with answers and mock tests with no negative marking.', '/about'); viewAbout(); }
+  else if (parts[0]==='contact') { setPageMeta('Contact MCA Study Wala — Report a Problem or Give a Suggestion',
+      'Contact MCA Study Wala on GitHub or LinkedIn. Report a wrong answer, suggest a feature, or request new study material.', '/contact'); viewContact(); }
   else if (parts[0]==='search') viewSearch(query.get('q')||'');
   else if (parts[0]==='login') viewAuth('login');
   else if (parts[0]==='signup') viewAuth('signup');

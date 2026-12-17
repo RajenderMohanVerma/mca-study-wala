@@ -2,7 +2,12 @@
 const fs = require('fs'); const path = require('path');
 const BASE = 'https://mca-study-wala.vercel.app';
 const DATA = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'public', 'content.json'), 'utf8'));
-const urls = [{ loc: BASE + '/', pri: '1.0' }];
+const urls = [{ loc: BASE + '/', pri: '1.0' },
+  { loc: BASE + '/syllabus', pri: '0.9' },
+  { loc: BASE + '/MCA-Syllabus.pdf', pri: '0.8' },
+  { loc: BASE + '/study-material', pri: '0.9' },
+  { loc: BASE + '/about', pri: '0.6' },
+  { loc: BASE + '/contact', pri: '0.6' }];
 for (const s of DATA.subjects) {
   urls.push({ loc: `${BASE}/subject/${s.code}`, pri: '0.9' });
   if (DATA.mcqCounts[s.code]) urls.push({ loc: `${BASE}/mock/${s.code}`, pri: '0.8' });

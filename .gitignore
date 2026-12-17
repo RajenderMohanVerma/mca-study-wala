@@ -4,3 +4,5 @@ node_modules/
 !.env.example
 public/icons/*.png
 *.log
+# Binary syllabus PDF: stored as scripts/syllabus-pdf.b64, decoded at build time
+public/MCA-Syllabus.pdf

@@ -46,7 +46,7 @@ ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd)}</script
 </head><body>
 <header class="topbar"><div class="topbar-inner">
 <a class="brand" href="/"><img class="brand-logo" src="/logo.svg" alt="MCA Study Wala logo" width="40" height="40"><span>MCA Study <em>Wala</em></span></a>
-<nav class="topnav"><a href="/">Courses</a><a href="/#/pyq">PYQs</a><a href="/#/mock">Mock Tests</a><a class="btn small" href="/#/signup">Sign Up Free</a></nav>
+<nav class="topnav"><a href="/">Home</a><a href="/syllabus">Syllabus</a><a href="/study-material">Study Material</a><a href="/#/pyq">PYQs</a><a href="/#/mock">Mock Tests</a><a href="/about">About</a><a href="/contact">Contact</a><a class="btn small" href="/#/signup">Sign Up Free</a></nav>
 </div></header>
 <main class="container">${body}
 <section class="cta"><h2>Study free on MCA Study Wala</h2>
@@ -72,6 +72,106 @@ module.exports = async (req, res) => {
     const s = DATA.subjects.find(x => x.code === code);
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800');
+
+    if (type === 'page') {
+      const which = url.searchParams.get('page') || '';
+      const subjTopics = x => x.units.reduce((a, u) => a + u.topics.length, 0);
+      const totalTopics = DATA.subjects.reduce((a, x) => a + subjTopics(x), 0);
+      const totalPyq = Object.values(DATA.pyqs).reduce((a, v) => a + v.length, 0);
+      const totalMcq = Object.values(DATA.mcqCounts || {}).reduce((a, v) => a + v, 0);
+      const semList = sem => DATA.subjects.filter(x => x.sem === sem).map(x =>
+        `<li><a href="/subject/${x.code}">${esc(x.name)}</a> (${x.code}) — ${x.units.length} units, ${subjTopics(x)} topics${DATA.pyqs[x.code] ? `, ${DATA.pyqs[x.code].length} PYQs` : ''}</li>`).join('');
+
+      if (which === 'syllabus') {
+        const canonical = `${BASE}/syllabus`;
+        const body = `<nav aria-label="breadcrumb"><a href="/">Home</a> › Syllabus</nav>
+        <h1>MCA Syllabus — Read Online &amp; Download the Full Syllabus PDF</h1>
+        <p>The full MCA syllabus in one PDF (204 pages, 2.2 MB): every subject and unit of Semesters 1 to 3. Read it online inside the app, open it in a new tab, or download it free. Semester 4 is dissertation (major project) only.</p>
+        <p><a class="btn" href="/#/syllabus">Open in App — Read the PDF Here</a>
+        <a class="btn secondary" href="/MCA-Syllabus.pdf" download="MCA-Syllabus.pdf">⬇ Download Syllabus PDF</a>
+        <a class="btn secondary" href="/MCA-Syllabus.pdf" target="_blank" rel="noopener">Open PDF in New Tab</a></p>
+        ${[1, 2, 3].map(sem => `<section><h2>Semester ${sem} Subjects</h2><ul>${semList(sem)}</ul></section>`).join('')}
+        <section><h2>Semester 4</h2><p>Dissertation (Major Project) only — no theory subjects.</p></section>`;
+        return res.end(page({
+          title: 'MCA Syllabus — Read Online & Download Full Syllabus PDF | MCA Study Wala',
+          desc: 'Full MCA syllabus PDF (204 pages): read online or download free. Semester-wise subject list for Semesters 1 to 3 with units and topics.',
+          canonical, body,
+          jsonLd: [{ '@context': 'https://schema.org', '@type': 'WebPage', name: 'MCA Syllabus', url: canonical,
+            description: 'Full MCA syllabus PDF with semester-wise subject list.' },
+            crumbs([['Home', '/'], ['Syllabus', '/syllabus']])]
+        }));
+      }
+
+      if (which === 'study-material') {
+        const canonical = `${BASE}/study-material`;
+        const body = `<nav aria-label="breadcrumb"><a href="/">Home</a> › Study Material</nav>
+        <h1>MCA Study Material — Notes, PYQs &amp; Mock Tests for All ${DATA.subjects.length} Subjects</h1>
+        <p>Free MCA study material in simple language: ${totalTopics.toLocaleString('en-IN')} topic notes, ${totalPyq} previous-year questions with answers and ${totalMcq.toLocaleString('en-IN')} mock test MCQs with no negative marking, organised semester-wise. Notes and PYQs are free without login.</p>
+        <p><a class="btn" href="/#/study-material">Open Study Material in App</a>
+        <a class="btn secondary" href="/#/pyq">PYQs with Answers</a>
+        <a class="btn secondary" href="/#/mock">Mock Tests</a></p>
+        ${[1, 2, 3].map(sem => `<section><h2>Semester ${sem} Study Material</h2><ul>${semList(sem)}</ul></section>`).join('')}
+        <section><h2>Semester 4</h2><p>Dissertation (Major Project) only — no theory subjects.</p></section>`;
+        return res.end(page({
+          title: 'MCA Study Material — Notes, PYQs & Mock Tests for All Subjects | MCA Study Wala',
+          desc: `Free MCA study material for all ${DATA.subjects.length} subjects: easy notes, PYQs with answers and timed mock tests, organised semester-wise.`,
+          canonical, body,
+          jsonLd: [{ '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'MCA Study Material', url: canonical,
+            description: 'Semester-wise MCA notes, PYQs and mock tests for all subjects.' },
+            crumbs([['Home', '/'], ['Study Material', '/study-material']])]
+        }));
+      }
+
+      if (which === 'about') {
+        const canonical = `${BASE}/about`;
+        const body = `<nav aria-label="breadcrumb"><a href="/">Home</a> › About</nav>
+        <h1>About MCA Study Wala — Free MCA Notes in Simple Language</h1>
+        <p>MCA Study Wala is a free study website for MCA students of Semesters 1 to 3. Every topic is written in very simple words, so even a student reading a subject for the first time can understand it step by step.</p>
+        <p><a class="btn" href="/#/about">Open in App</a> <a class="btn secondary" href="/study-material">Study Material</a></p>
+        <section><h2>What You Get</h2><ul>
+        <li>Easy notes for ${DATA.subjects.length} theory subjects — ${totalTopics.toLocaleString('en-IN')} topics, unit by unit.</li>
+        <li>${totalPyq} previous-year questions (PYQs) with point-wise answers.</li>
+        <li>${totalMcq.toLocaleString('en-IN')} mock test MCQs — 1 minute per question, no negative marking, fresh questions on retake.</li>
+        <li>Free account saves mock history, read topics, bookmarks and daily streak.</li>
+        <li>Dark mode and an installable app (PWA) for phone study.</li></ul></section>
+        <section><h2>Who Made This?</h2>
+        <p>Rajender Mohan Verma, an MCA student, made this website so MCA students can study every subject in simple words in one free place. The code is open on <a href="https://github.com/RajenderMohanVerma/mca-study-wala" target="_blank" rel="noopener">GitHub</a>.</p></section>`;
+        return res.end(page({
+          title: 'About MCA Study Wala — Free MCA Notes in Simple Language',
+          desc: `MCA Study Wala is a free website for MCA students: ${DATA.subjects.length} subjects, simple-language notes, PYQs with answers and mock tests with no negative marking.`,
+          canonical, body,
+          jsonLd: [{ '@context': 'https://schema.org', '@type': 'AboutPage', name: 'About MCA Study Wala', url: canonical,
+            description: 'About the free MCA study website MCA Study Wala.' },
+            crumbs([['Home', '/'], ['About', '/about']])]
+        }));
+      }
+
+      if (which === 'contact') {
+        const canonical = `${BASE}/contact`;
+        const body = `<nav aria-label="breadcrumb"><a href="/">Home</a> › Contact</nav>
+        <h1>Contact MCA Study Wala</h1>
+        <p>Found a wrong answer? Want a new subject or feature? Contact us on GitHub or LinkedIn. The fastest way is a GitHub issue — your message can be tracked and fixed.</p>
+        <p><a class="btn" href="/#/contact">Open Contact Page in App</a></p>
+        <section><h2>Ways to Reach Us</h2><ul>
+        <li><a href="https://github.com/RajenderMohanVerma/mca-study-wala/issues" target="_blank" rel="noopener">GitHub Issues</a> — report a problem or give a suggestion.</li>
+        <li><a href="https://github.com/RajenderMohanVerma/mca-study-wala" target="_blank" rel="noopener">GitHub Repository</a> — see the full code.</li>
+        <li><a href="https://www.linkedin.com/in/rajender-mohan-verma-10418432a" target="_blank" rel="noopener">LinkedIn</a> — connect with Rajender Mohan Verma.</li></ul></section>
+        <section><h2>Common Questions</h2>
+        <p><strong>Is it free?</strong> Yes, fully free. <strong>Login needed for notes?</strong> No — only mock tests, Mark as Read and Bookmark need a free login. <strong>Negative marking?</strong> No, +1 for correct and 0 for wrong or skipped.</p></section>`;
+        return res.end(page({
+          title: 'Contact MCA Study Wala — Report a Problem or Give a Suggestion',
+          desc: 'Contact MCA Study Wala on GitHub or LinkedIn. Report a wrong answer, suggest a feature, or request new study material.',
+          canonical, body,
+          jsonLd: [{ '@context': 'https://schema.org', '@type': 'ContactPage', name: 'Contact MCA Study Wala', url: canonical,
+            description: 'Contact MCA Study Wala via GitHub or LinkedIn.' },
+            crumbs([['Home', '/'], ['Contact', '/contact']])]
+        }));
+      }
+
+      res.statusCode = 404;
+      return res.end(page({ title: 'Not Found | MCA Study Wala', desc: 'Page not found.', canonical: BASE + '/', body: '<h1>Page Not Found</h1><p><a href="/">Go to MCA Study Wala home</a></p>' }));
+    }
+
     if (!s) { res.statusCode = 404; return res.end(page({ title: 'Not Found | MCA Study Wala', desc: 'Page not found.', canonical: BASE + '/', body: '<h1>Page Not Found</h1><p><a href="/">Go to MCA Study Wala home</a></p>' })); }
     const topicCount = s.units.reduce((a, u) => a + u.topics.length, 0);
 

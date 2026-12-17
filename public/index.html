@@ -44,13 +44,16 @@
 <body>
 <header class="topbar">
   <div class="topbar-inner">
+    <button id="menuBtn" class="hamburger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="sideMenu"><span></span><span></span><span></span></button>
     <a class="brand" href="#/"><img class="brand-logo" src="/logo.svg" alt="MCA Study Wala logo" width="40" height="40"><span>MCA Study <em>Wala</em></span></a>
     <form class="searchbox" id="globalSearch">
       <input id="searchInput" type="search" placeholder="Search topics, subjects, PYQs…" autocomplete="off" aria-label="Search topics">
       <button type="submit" aria-label="Search">Search</button>
     </form>
     <nav class="topnav" aria-label="Main">
-      <a href="#/">Courses</a>
+      <a href="#/">Home</a>
+      <a href="#/syllabus" class="wide-only">Syllabus</a>
+      <a href="#/study-material" class="wide-only">Study Material</a>
       <a href="#/pyq">PYQs</a>
       <a href="#/mock">Mock Tests</a>
       <button id="themeBtn" class="btn small secondary" type="button" title="Dark mode" aria-label="Toggle dark mode">🌙</button>
@@ -60,6 +63,11 @@
   </div>
   <nav class="catstrip" aria-label="Categories">
     <div class="catstrip-inner">
+      <a href="#/">Home</a>
+      <a href="#/syllabus">Syllabus</a>
+      <a href="#/study-material">Study Material</a>
+      <a href="#/about">About</a>
+      <a href="#/contact">Contact</a>
       <a href="#/" data-scroll="popular">🔥 Popular Now</a>
       <a href="#/" data-scroll="categories">Course Categories</a>
       <a href="#/" data-scroll="sem-1">Semester 1</a>
@@ -72,6 +80,30 @@
     </div>
   </nav>
 </header>
+<div class="menu-overlay" id="menuOverlay" hidden></div>
+<aside class="side-menu" id="sideMenu" aria-hidden="true" aria-label="Side menu">
+  <div class="side-head">
+    <a class="brand" href="#/"><img class="brand-logo" src="/logo.svg" alt="" width="40" height="40"><span>MCA Study <em>Wala</em></span></a>
+    <button class="side-close" id="menuClose" type="button" aria-label="Close menu">✕</button>
+  </div>
+  <nav class="side-nav" aria-label="Main pages">
+    <a class="side-link" href="#/" data-route=""><span class="side-ico">⌂</span>Home</a>
+    <a class="side-link" href="#/syllabus" data-route="syllabus"><span class="side-ico">▦</span>Syllabus</a>
+    <a class="side-link" href="#/study-material" data-route="study-material"><span class="side-ico">▤</span>Study Material</a>
+    <a class="side-link" href="#/about" data-route="about"><span class="side-ico">◎</span>About</a>
+    <a class="side-link" href="#/contact" data-route="contact"><span class="side-ico">✉</span>Contact</a>
+  </nav>
+  <p class="side-label">Study Tools</p>
+  <nav class="side-nav side-nav-small" aria-label="Study tools">
+    <a class="side-link" href="#/pyq" data-route="pyq"><span class="side-ico">✎</span>PYQs with Answers</a>
+    <a class="side-link" href="#/mock" data-route="mock"><span class="side-ico">◷</span>Mock Tests</a>
+    <a class="side-link" href="#/bookmarks" data-route="bookmarks"><span class="side-ico">★</span>Bookmarks</a>
+    <a class="side-link" href="#/profile" data-route="profile"><span class="side-ico">↺</span>My History</a>
+  </nav>
+  <p class="side-label">Account</p>
+  <div id="sideAuth"></div>
+  <p class="side-foot">Free notes, PYQs &amp; mock tests for every MCA subject.</p>
+</aside>
 <main id="app" class="container"><div class="card">Loading study material…</div></main>
 <footer class="footer">
   <div class="footer-inner">
@@ -80,13 +112,13 @@
       <p>Semester-wise proper notes for every syllabus topic, PYQs with point-wise answers, and timed mock tests — completely free.</p>
     </div>
     <div class="foot-col"><h4>Study</h4>
-      <a href="#/">All Subjects</a><a href="#/pyq">PYQs with Answers</a><a href="#/mock">Mock Tests</a><a href="#/profile">My History</a>
+      <a href="#/">Home</a><a href="#/syllabus">Syllabus</a><a href="#/study-material">Study Material</a><a href="#/pyq">PYQs with Answers</a><a href="#/mock">Mock Tests</a><a href="#/profile">My History</a>
     </div>
     <div class="foot-col"><h4>Semesters</h4>
       <a href="#/" data-scroll="sem-1">Semester 1</a><a href="#/" data-scroll="sem-2">Semester 2</a><a href="#/" data-scroll="sem-3">Semester 3</a><span>Semester 4 — Dissertation only</span>
     </div>
     <div class="foot-col"><h4>Account</h4>
-      <a href="#/signup">Create Free Account</a><a href="#/login">Login</a><a href="#/profile">Progress &amp; Bookmarks</a>
+      <a href="#/signup">Create Free Account</a><a href="#/login">Login</a><a href="#/profile">Progress &amp; Bookmarks</a><a href="#/about">About</a><a href="#/contact">Contact</a>
     </div>
   </div>
   <p class="foot-note">MCA Study Wala • Made for MCA students • Notes, PYQs &amp; mock tests in one place</p>

@@ -1,5 +1,5 @@
 {
-  "buildCommand": "node scripts/generate-icons.js && node scripts/generate-sitemap.js",
+  "buildCommand": "node scripts/generate-icons.js && node scripts/decode-syllabus.js && node scripts/generate-sitemap.js",
   "headers": [
     {
       "source": "/sw.js",
@@ -25,6 +25,22 @@
     }
   ],
   "rewrites": [
+    {
+      "source": "/syllabus",
+      "destination": "/api/seo?type=page&page=syllabus"
+    },
+    {
+      "source": "/study-material",
+      "destination": "/api/seo?type=page&page=study-material"
+    },
+    {
+      "source": "/about",
+      "destination": "/api/seo?type=page&page=about"
+    },
+    {
+      "source": "/contact",
+      "destination": "/api/seo?type=page&page=contact"
+    },
     {
       "source": "/subject/:code",
       "destination": "/api/seo?type=subject&code=:code"
