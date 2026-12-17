@@ -202,11 +202,6 @@ input[type=text],input[type=password],input[type=email],input[type=tel],select{w
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 
 /* article-style topic pages */
-.toc{background:#f4faf5;border:1px solid var(--border);border-radius:12px;padding:14px 20px;margin:14px 0}
-.toc ol{margin:8px 0 4px;padding-left:22px}
-.toc li{margin:4px 0}
-.toc a{color:var(--green-dark);text-decoration:none;font-weight:600}
-.toc a:hover{text-decoration:underline}
 .note-section p,.note-section li{line-height:1.65}
 .note-section ol li,.note-section ul li{margin:6px 0}
 .table-wrap{overflow-x:auto}

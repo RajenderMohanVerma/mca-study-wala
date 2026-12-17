@@ -166,17 +166,7 @@ function comparisonTable(c) {
     <tbody>${c.r.map(row => `<tr>${row.map(cell => `<td>${esc(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`;
 }
 function noteSections(entry, subject, topic) {
-  const secs = [['sec-def','Definition']];
-  if (entry.w) secs.push(['sec-why','Why It Matters']);
-  secs.push(['sec-explain','Explanation']);
-  if (entry.s && entry.s.length) secs.push(['sec-working','Working / Types']);
-  secs.push(['sec-example','Example']);
-  if (entry.c) secs.push(['sec-compare','Comparison']);
-  secs.push(['sec-adv','Advantages'],['sec-lim','Limitations']);
-  if (entry.x) secs.push(['sec-exam','Exam Focus']);
-  if (entry.r && entry.r.length) secs.push(['sec-revision','Quick Revision']);
-  const toc = `<nav class="toc"><strong>Table of Contents</strong><ol>${secs.map(([id,label]) => `<li><a href="javascript:void(0)" onclick="document.getElementById('${id}').scrollIntoView({behavior:'smooth'})">${label}</a></li>`).join('')}</ol></nav>`;
-  return toc + `
+  return `
   <section class="note-section" id="sec-def"><h2>Definition</h2><p>${esc(entry.d)}</p></section>
   ${entry.w ? `<section class="note-section" id="sec-why"><h2>Why It Matters / Where It Is Used</h2><p>${esc(entry.w)}</p></section>` : ''}
   ${diagramFor(topic, subject)}
