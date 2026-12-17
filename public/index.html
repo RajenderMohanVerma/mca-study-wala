@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>MCA Study Wala — Semester-wise Notes, PYQs & Mock Tests</title>
 <meta name="description" content="Free MCA study platform: semester-wise subject notes with proper definitions and examples, previous-year questions with answers, topic search and timed mock tests.">
-<meta name="theme-color" content="#14532d">
+<meta name="theme-color" content="#2f8d46">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
@@ -14,24 +14,58 @@
 </head>
 <body>
 <header class="topbar">
-  <a class="brand" href="#/"><img class="brand-logo" src="/logo.svg" alt="MCA Study Wala logo" width="36" height="36"><span>MCA Study Wala</span></a>
-  <form class="searchbox" id="globalSearch">
-    <input id="searchInput" type="search" placeholder="Search topics, subjects, PYQs…" autocomplete="off" aria-label="Search topics">
-    <button type="submit" aria-label="Search">Search</button>
-  </form>
-  <nav class="topnav">
-    <a href="#/">Subjects</a>
-    <a href="#/pyq">PYQs</a>
-    <a href="#/mock">Mock Tests</a>
-    <button id="installBtn" class="btn small hidden" type="button">Install App</button>
-    <span id="authArea"></span>
+  <div class="topbar-inner">
+    <a class="brand" href="#/"><img class="brand-logo" src="/logo.svg" alt="MCA Study Wala logo" width="40" height="40"><span>MCA Study <em>Wala</em></span></a>
+    <form class="searchbox" id="globalSearch">
+      <input id="searchInput" type="search" placeholder="Search topics, subjects, PYQs…" autocomplete="off" aria-label="Search topics">
+      <button type="submit" aria-label="Search">Search</button>
+    </form>
+    <nav class="topnav" aria-label="Main">
+      <a href="#/">Courses</a>
+      <a href="#/pyq">PYQs</a>
+      <a href="#/mock">Mock Tests</a>
+      <button id="installBtn" class="btn small hidden" type="button">Install App</button>
+      <span id="authArea"></span>
+    </nav>
+  </div>
+  <nav class="catstrip" aria-label="Categories">
+    <div class="catstrip-inner">
+      <a href="#/" data-scroll="popular">🔥 Popular Now</a>
+      <a href="#/" data-scroll="categories">Course Categories</a>
+      <a href="#/" data-scroll="sem-1">Semester 1</a>
+      <a href="#/" data-scroll="sem-2">Semester 2</a>
+      <a href="#/" data-scroll="sem-3">Semester 3</a>
+      <a href="#/pyq">Previous Year Questions</a>
+      <a href="#/mock">Mock Tests</a>
+      <a href="#/profile">My History</a>
+    </div>
   </nav>
 </header>
 <main id="app" class="container"><div class="card">Loading study material…</div></main>
 <footer class="footer">
-  <p>MCA Study Wala — semester-wise proper notes for every syllabus topic, PYQs with point-wise answers, and timed mock tests.</p>
-  <p class="muted">Semester 4 is dissertation (major project) only, so it has no theory subjects.</p>
+  <div class="footer-inner">
+    <div class="foot-col foot-brand">
+      <a class="brand" href="#/"><img class="brand-logo" src="/logo.svg" alt="" width="40" height="40"><span>MCA Study <em>Wala</em></span></a>
+      <p>Semester-wise proper notes for every syllabus topic, PYQs with point-wise answers, and timed mock tests — completely free.</p>
+    </div>
+    <div class="foot-col"><h4>Study</h4>
+      <a href="#/">All Subjects</a><a href="#/pyq">PYQs with Answers</a><a href="#/mock">Mock Tests</a><a href="#/profile">My History</a>
+    </div>
+    <div class="foot-col"><h4>Semesters</h4>
+      <a href="#/" data-scroll="sem-1">Semester 1</a><a href="#/" data-scroll="sem-2">Semester 2</a><a href="#/" data-scroll="sem-3">Semester 3</a><span>Semester 4 — Dissertation only</span>
+    </div>
+    <div class="foot-col"><h4>Account</h4>
+      <a href="#/signup">Create Free Account</a><a href="#/login">Login</a><a href="#/profile">Progress &amp; Bookmarks</a>
+    </div>
+  </div>
+  <p class="foot-note">MCA Study Wala • Made for MCA students • Notes, PYQs &amp; mock tests in one place</p>
 </footer>
+<nav class="bottomnav" aria-label="Mobile">
+  <a href="#/"><span>⌂</span>Home</a>
+  <a href="#/pyq"><span>▤</span>PYQs</a>
+  <a href="#/mock"><span>◷</span>Mock</a>
+  <a href="#/profile"><span>◎</span>Profile</a>
+</nav>
 <script src="/app.js"></script>
 </body>
 </html>

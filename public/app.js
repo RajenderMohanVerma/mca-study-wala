@@ -42,6 +42,13 @@ document.getElementById('globalSearch').onsubmit = e => {
   const q = document.getElementById('searchInput').value.trim();
   if (q) location.hash = '#/search?q=' + encodeURIComponent(q);
 };
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-scroll]'); if (!a) return;
+  const id = a.dataset.scroll;
+  const go = () => { const el = document.getElementById(id); if (el) el.scrollIntoView({behavior:'smooth', block:'start'}); };
+  if (location.hash && location.hash !== '#/') { location.hash = '#/'; setTimeout(go, 120); }
+  else { e.preventDefault(); go(); }
+});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
 
 /* ---------- diagrams (inline SVG) ---------- */
@@ -180,31 +187,156 @@ function topicNotes(subject, unit, topicObj, ui) {
 
 /* ---------- views ---------- */
 function backLink(hash, label) { return `<a class="back" href="${hash}">← Back to ${label}</a>`; }
+const PALETTES = [
+  'linear-gradient(120deg,#14532d,#2f8d46)','linear-gradient(120deg,#0f4c5c,#1b9aaa)',
+  'linear-gradient(120deg,#3b2d8f,#7c5cd6)','linear-gradient(120deg,#8a4b0f,#e08a1e)',
+  'linear-gradient(120deg,#7a1f3d,#c94f7c)','linear-gradient(120deg,#1d4e89,#3f8fd2)',
+  'linear-gradient(120deg,#5b3a8e,#9b5de5)','linear-gradient(120deg,#0b5563,#12a5a5)'];
+const paletteFor = code => PALETTES[[...code].reduce((a,c)=>a+c.charCodeAt(0),0) % PALETTES.length];
+const initialsFor = name => name.replace(/[^A-Za-z ]/g,'').split(' ').filter(w=>w.length>2).slice(0,2).map(w=>w[0]).join('').toUpperCase() || 'MCA';
 function subjectCard(s) {
-  return `<a class="card subject-card" href="#/subject/${s.code}"><span class="code">${s.code}</span>
-    <h3>${esc(s.name)}</h3><p class="muted">Semester ${s.sem} • ${s.units.length} units • ${topicCount(s)} topics</p></a>`;
+  const pyq = DATA.pyqs[s.code], mock = DATA.mcqCounts && DATA.mcqCounts[s.code];
+  return `<a class="course-card" href="#/subject/${s.code}">
+    <div class="thumb" style="background:${paletteFor(s.code)}"><span class="thumb-init">${initialsFor(s.name)}</span><span class="thumb-code">${s.code}</span></div>
+    <div class="course-body">
+      <h3>${esc(s.name)}</h3>
+      <div class="course-meta"><span>▤ ${topicCount(s)} topics</span><span>▦ ${s.units.length} units</span>${mock?`<span>◷ ${mock} MCQs</span>`:''}</div>
+      <div class="course-tags"><span class="code">Semester ${s.sem}</span>${pyq?`<span class="badge">${pyq.length} PYQs</span>`:''}<span class="badge">A-to-Z Notes</span></div>
+      <div class="level">Level: <b>Semester ${s.sem} • Exam Ready</b></div>
+      <div class="course-foot"><span class="free">Free</span><span class="go">Explore →</span></div>
+    </div></a>`;
+}
+function mockCard(code) {
+  const s = subjectByCode(code);
+  return `<a class="course-card" href="#/mock/${code}">
+    <div class="thumb" style="background:${paletteFor(code)}"><span class="thumb-init">${initialsFor(s.name)}</span><span class="thumb-code">${code}</span></div>
+    <div class="course-body">
+      <h3>${esc(s.name)} — Mock Test</h3>
+      <div class="course-meta"><span>◷ 1 min / question</span><span>▤ ${DATA.mcqCounts[code]} questions pool</span></div>
+      <div class="course-tags"><span class="code">Semester ${s.sem}</span><span class="badge">No Negative Marking</span><span class="badge">Fresh Retakes</span></div>
+      <div class="level">Format: <b>20 / 30 / 45 questions</b></div>
+      <div class="course-foot"><span class="free">Free</span><span class="go">Start Test →</span></div>
+    </div></a>`;
+}
+function sectionHead(title, sub, linkHref, linkText) {
+  return `<div class="section-head"><div><h2>${title}</h2>${sub?`<p>${sub}</p>`:''}</div>${linkHref?`<a href="${linkHref}">${linkText} →</a>`:''}</div>`;
 }
 function viewHome() {
   const totalTopics = DATA.subjects.reduce((a,s)=>a+topicCount(s),0);
   const totalPyq = Object.values(DATA.pyqs).reduce((a,v)=>a+v.length,0);
+  const totalMcq = Object.values(DATA.mcqCounts||{}).reduce((a,v)=>a+v,0);
+  const popular = DATA.subjects.filter(s=>s.sem===1);
+  const catTile = (ico, bg, title, sub, attrs) =>
+    `<a class="cat-tile" ${attrs}><span class="cat-ico" style="background:${bg}">${ico}</span>${title}<small>${sub}</small></a>`;
   app.innerHTML = `
-  <section class="hero"><h1>MCA Study Wala, Subject by Subject</h1>
-    <p>${DATA.subjects.length} theory subjects • ${totalTopics} topics with A-to-Z notes • ${totalPyq} PYQs with answers • timed mock tests with negative marking.</p>
-    <div class="row"><a class="btn" href="#/mock">Start a Mock Test</a><a class="btn secondary" href="#/pyq">Practice PYQs</a></div></section>
-  ${[1,2,3].map(sem=>`<h2>Semester ${sem}</h2><div class="grid">${DATA.subjects.filter(s=>s.sem===sem).map(subjectCard).join('')}</div>`).join('')}
-  <h2>Semester 4</h2><div class="card"><strong>Dissertation (Major Project)</strong><p class="muted">Semester 4 has no theory subjects — it is dissertation only.</p></div>`;
+  <section class="hero">
+    <div>
+      <h1>Learn MCA, <em>Subject by Subject</em></h1>
+      <p>Proper notes for every syllabus topic, previous-year questions with point-wise answers, and timed mock tests — all in one free platform.</p>
+      <form class="hero-search" id="heroSearch">
+        <input id="heroSearchInput" type="search" placeholder="Search a topic — try &quot;TCP handshake&quot;, &quot;deadlock&quot;…" autocomplete="off" aria-label="Search a topic">
+        <button type="submit">Search</button>
+      </form>
+      <div class="hero-chips">
+        ${['Deadlock','TCP','Normalization','Semaphore','Graph','Inheritance'].map(t=>`<a href="#/search?q=${encodeURIComponent(t)}">${t}</a>`).join('')}
+      </div>
+      <div class="hero-stats">
+        <div><b>${DATA.subjects.length}</b><span>Theory Subjects</span></div>
+        <div><b>${totalTopics.toLocaleString('en-IN')}</b><span>Topic Notes</span></div>
+        <div><b>${totalPyq}</b><span>PYQs Answered</span></div>
+        <div><b>${totalMcq.toLocaleString('en-IN')}</b><span>Mock MCQs</span></div>
+      </div>
+    </div>
+    <div class="hero-art" aria-hidden="true">
+      <div class="mini"><b>▤ A-to-Z Topic Notes</b><span>Definition • Example • Advantages • Limitations</span></div>
+      <div class="mini"><b>◷ Timed Mock Tests</b><span>1 minute per question • No negative marking</span></div>
+      <div class="mini"><b>◎ History Saved</b><span>Login once — progress stays in your account</span></div>
+    </div>
+  </section>
+
+  <section class="section" id="popular">
+    ${sectionHead('Popular Now','Semester 1 subjects students start with — notes, PYQs and mock tests ready.')}
+    <div class="hscroll">${popular.map(subjectCard).join('')}</div>
+  </section>
+
+  <section class="section" id="categories">
+    ${sectionHead('Course Categories','Pick your semester, or jump straight to PYQs and mock tests.')}
+    <div class="cat-grid">
+      ${catTile('1','linear-gradient(120deg,#14532d,#2f8d46)','Semester 1',DATA.subjects.filter(s=>s.sem===1).length+' subjects','href="#/" data-scroll="sem-1"')}
+      ${catTile('2','linear-gradient(120deg,#0f4c5c,#1b9aaa)','Semester 2',DATA.subjects.filter(s=>s.sem===2).length+' subjects','href="#/" data-scroll="sem-2"')}
+      ${catTile('3','linear-gradient(120deg,#3b2d8f,#7c5cd6)','Semester 3',DATA.subjects.filter(s=>s.sem===3).length+' subjects','href="#/" data-scroll="sem-3"')}
+      ${catTile('▤','linear-gradient(120deg,#8a4b0f,#e08a1e)','PYQs',totalPyq+' questions answered','href="#/pyq"')}
+      ${catTile('◷','linear-gradient(120deg,#7a1f3d,#c94f7c)','Mock Tests',totalMcq.toLocaleString('en-IN')+' MCQs','href="#/mock"')}
+      ${catTile('◎','linear-gradient(120deg,#1d4e89,#3f8fd2)','My History','Scores & bookmarks','href="#/profile"')}
+    </div>
+  </section>
+
+  <section class="section" id="all-subjects">
+    ${sectionHead('All Subjects','Every theory subject from the MCA syllabus, unit-wise.')}
+    <div class="filter-row" id="semFilter">
+      ${[0,1,2,3].map(n=>`<button class="filter-btn ${n===0?'active':''}" data-sem="${n}">${n===0?'All Semesters':'Semester '+n}</button>`).join('')}
+    </div>
+    <div id="subjectSections">
+    ${[1,2,3].map(sem=>`<div class="sem-block" id="sem-${sem}" data-sem="${sem}">
+      <h3 style="margin:22px 0 14px">Semester ${sem} <span class="muted" style="font-size:14px">• ${DATA.subjects.filter(s=>s.sem===sem).length} subjects</span></h3>
+      <div class="grid">${DATA.subjects.filter(s=>s.sem===sem).map(subjectCard).join('')}</div></div>`).join('')}
+    <div class="sem-block" data-sem="4">
+      <h3 style="margin:22px 0 14px">Semester 4</h3>
+      <div class="card"><strong>Dissertation (Major Project)</strong><p class="muted" style="margin-bottom:0">Semester 4 has no theory subjects — it is dissertation only.</p></div>
+    </div>
+    </div>
+  </section>
+
+  <section class="section" id="mock-section">
+    ${sectionHead('Mock Tests','Real concept-based questions for every subject. Retakes always give a fresh set.','#/mock','All Mock Tests')}
+    <div class="hscroll">${popular.map(s=>mockCard(s.code)).join('')}</div>
+  </section>
+
+  <section class="section">
+    ${sectionHead('Why MCA Study Wala','Everything you need for exam preparation, in one place.')}
+    <div class="feature-grid">
+      <div class="feature"><div class="f-ico">▤</div><h3>Proper A-to-Z Notes</h3><p>Every topic with definition, point-wise explanation, example, advantages and limitations — no filler lines.</p></div>
+      <div class="feature"><div class="f-ico">✎</div><h3>PYQs with Answers</h3><p>Previous-year questions explained in detail, so one reading is enough for the exam hall.</p></div>
+      <div class="feature"><div class="f-ico">◷</div><h3>Timed Mock Tests</h3><p>Exactly 1 minute per question, 1 mark each, no negative marking, instant unit-wise result.</p></div>
+      <div class="feature"><div class="f-ico">◎</div><h3>Progress That Stays</h3><p>Login once — mock history, read topics and bookmarks stay saved in your account on any device.</p></div>
+    </div>
+  </section>
+
+  <section class="cta">
+    <h2>Start studying today — it is completely free</h2>
+    <p>Create an account to save your mock history and bookmarks, or install the app on your phone for one-tap study.</p>
+    <div class="row" style="justify-content:center">
+      ${USER?'<a class="btn" href="#/mock">Take a Mock Test</a><a class="btn secondary" href="#/profile">My History</a>'
+            :'<a class="btn" href="#/signup">Create Free Account</a><a class="btn secondary" href="#/login">Login</a>'}
+    </div>
+  </section>`;
+  const hs = document.getElementById('heroSearch');
+  hs.onsubmit = e => { e.preventDefault();
+    const q = document.getElementById('heroSearchInput').value.trim();
+    if (q) location.hash = '#/search?q=' + encodeURIComponent(q); };
+  document.querySelectorAll('#semFilter .filter-btn').forEach(b => b.onclick = () => {
+    document.querySelectorAll('#semFilter .filter-btn').forEach(x=>x.classList.toggle('active', x===b));
+    const sem = b.dataset.sem;
+    document.querySelectorAll('.sem-block').forEach(el =>
+      el.style.display = (sem==='0' || el.dataset.sem===sem) ? '' : 'none');
+  });
+  window.scrollTo(0,0);
 }
 function viewSubject(code) {
   const s = subjectByCode(code);
   if (!s) return viewNotFound();
   const hasPyq = DATA.pyqs[code], hasMock = DATA.mcqCounts && DATA.mcqCounts[code];
   app.innerHTML = `${backLink('#/','all subjects')}
-    <span class="code">${s.code}</span><h1>${esc(s.name)}</h1>
-    <p class="muted">Semester ${s.sem} • ${topicCount(s)} topics • Tap any topic for complete A-to-Z notes.</p>
-    <div class="row">${hasPyq?`<a class="btn" href="#/pyq/${code}">PYQs with Answers (${hasPyq.length})</a>`:''}
-    ${hasMock?`<a class="btn secondary" href="#/mock/${code}">Mock Test (${hasMock} question pool)</a>`:''}</div>
+    <section class="subject-banner" style="background:${paletteFor(code)}">
+      <span class="code">${s.code}</span> <span class="badge">Semester ${s.sem}</span>
+      <h1>${esc(s.name)}</h1>
+      <p>${s.units.length} units • ${topicCount(s)} topics with A-to-Z notes${hasPyq?` • ${hasPyq.length} PYQs`:''}${hasMock?` • ${hasMock} mock MCQs`:''}. Tap any topic to read it directly.</p>
+      <div class="row">${hasPyq?`<a class="btn" href="#/pyq/${code}">PYQs with Answers (${hasPyq.length})</a>`:''}
+      ${hasMock?`<a class="btn secondary" href="#/mock/${code}">Mock Test (${hasMock} question pool)</a>`:''}</div>
+    </section>
     ${s.units.map((u,ui)=>`<section class="unit"><h2>Unit ${roman(u.n)}</h2>
       <ul class="topic-list">${u.topics.map((t,ti)=>`<li><a href="#/topic/${code}/${ui}/${ti}">${esc(t.t)}${PROGRESS[`read:${code}:${ui}:${ti}`]?' ✓':''}${PROGRESS[`bookmark:${code}:${ui}:${ti}`]?' ★':''}</a></li>`).join('')}</ul></section>`).join('')}`;
+  window.scrollTo(0,0);
 }
 async function toggleProgress(key, kind) {
   if (!USER) { alert('Please log in to save progress and bookmarks.'); location.hash='#/login'; return; }
@@ -249,8 +381,7 @@ function viewTopic(code, ui, ti) {
 function viewPyqHome() {
   app.innerHTML = `${backLink('#/','home')}<h1>Previous Year Questions (PYQs)</h1>
     <p class="muted">Semester 1 subjects with detailed point-wise answers.</p>
-    <div class="grid">${Object.keys(DATA.pyqs).map(code=>{const s=subjectByCode(code);
-      return `<a class="card subject-card" href="#/pyq/${code}"><span class="code">${code}</span><h3>${esc(s.name)}</h3><p class="muted">${DATA.pyqs[code].length} questions with answers</p></a>`;}).join('')}</div>`;
+    <div class="grid">${Object.keys(DATA.pyqs).map(code=>subjectCard(subjectByCode(code))).join('')}</div>`;
 }
 function viewPyqList(code) {
   const s=subjectByCode(code); if(!s||!DATA.pyqs[code])return viewNotFound();
@@ -319,8 +450,7 @@ function viewMockHome() {
   app.innerHTML = `${backLink('#/','home')}<h1>Mock Tests</h1>
     <p class="muted">Real concept-based questions for every subject (${totalMcq} questions in total) • Exactly 1 minute per question • 1 mark per question • +1 for correct • 0 for wrong/skipped (no negative marking) • instant result with unit-wise analysis and review. Retakes give fresh questions.</p>
     ${USER?'':'<div class="error">You can take a mock test without login, but history is saved only for logged-in users. <a href="#/signup">Create a free account</a>.</div>'}
-    ${[1,2,3].map(sem=>`<h2>Semester ${sem}</h2><div class="grid">${DATA.mockCodes.filter(code=>subjectByCode(code).sem===sem).map(code=>{const s=subjectByCode(code);
-      return `<a class="card subject-card" href="#/mock/${code}"><span class="code">${code}</span><h3>${esc(s.name)}</h3><p class="muted">${DATA.mcqCounts[code]} questions in pool • 20 / 30 / 45 question tests</p></a>`;}).join('')}</div>`).join('')}`;
+    ${[1,2,3].map(sem=>`<section class="section" style="margin-top:28px">${sectionHead('Semester '+sem,'')}<div class="grid">${DATA.mockCodes.filter(code=>subjectByCode(code).sem===sem).map(mockCard).join('')}</div></section>`).join('')}`;
 }
 function viewMockSetup(code) {
   const s=subjectByCode(code); if(!s||!(DATA.mcqCounts&&DATA.mcqCounts[code]))return viewNotFound();
