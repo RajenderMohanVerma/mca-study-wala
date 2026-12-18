@@ -333,8 +333,9 @@ input[type=text],input[type=password],input[type=email],input[type=tel],select{w
 ::-webkit-scrollbar-thumb{background:#b9d6c0;border-radius:99px;border:2px solid var(--bg-soft)}
 ::-webkit-scrollbar-thumb:hover{background:var(--green)}
 :focus-visible{outline:3px solid rgba(47,141,70,.45);outline-offset:2px;border-radius:6px}
-.reveal{opacity:0;transform:translateY(18px);transition:opacity .55s ease,transform .55s cubic-bezier(.22,.8,.32,1)}
-.reveal.revealed{opacity:1;transform:none}
+.reveal{opacity:0;transform:translateY(18px);transition:opacity .55s ease,transform .55s cubic-bezier(.22,.8,.32,1);animation:revealFailsafe .01s linear 4s forwards}
+.reveal.revealed{opacity:1;transform:none;animation:none}
+@keyframes revealFailsafe{to{opacity:1;transform:none}}
 .marquee{margin:18px 0 4px;background:linear-gradient(90deg,var(--green-dark),var(--green),var(--green-dark));color:#fff;border-radius:13px;overflow:hidden;padding:11px 0;box-shadow:var(--shadow);-webkit-mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent);mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent)}
 .marquee-track{display:flex;gap:0;width:max-content;animation:marquee 30s linear infinite}
 .marquee:hover .marquee-track{animation-play-state:paused}

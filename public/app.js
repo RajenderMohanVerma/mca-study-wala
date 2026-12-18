@@ -1963,6 +1963,44 @@ function viewNotFound(){ app.innerHTML=`${backLink('#/','home')}<div class="card
 /* ---------- animations & interactive polish ---------- */
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 let revealObserver = null;
+const revealPending = new Set();
+let revealSweepQueued = false;
+function revealElement(el, delay = 0) {
+  if (!el || !el.isConnected) { revealPending.delete(el); return; }
+  el.style.transitionDelay = delay ? delay + 'ms' : '';
+  el.classList.add('revealed');
+  if (delay) setTimeout(() => { if (el.isConnected) el.style.transitionDelay = ''; }, delay + 650);
+  revealPending.delete(el);
+  if (revealObserver) revealObserver.unobserve(el);
+}
+function sweepReveal() {
+  revealSweepQueued = false;
+  if (!revealPending.size) return;
+  const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+  const vw = window.innerWidth || document.documentElement.clientWidth || 400;
+  let shown = 0;
+  [...revealPending].forEach(el => {
+    if (!el.isConnected) { revealPending.delete(el); return; }
+    const r = el.getBoundingClientRect();
+    // Any part in (or just below) the viewport must become visible. This is
+    // deliberately independent of IntersectionObserver: very tall mobile
+    // sections can never reach a percentage threshold, which previously
+    // left the whole semester-wise subject list blank while scrolling.
+    if (r.bottom > -80 && r.top < vh + 140 && r.right > -80 && r.left < vw + 80) {
+      revealElement(el, Math.min(shown++ * 35, 210));
+    }
+  });
+}
+function queueRevealSweep() {
+  if (revealSweepQueued) return;
+  revealSweepQueued = true;
+  requestAnimationFrame(sweepReveal);
+}
+window.addEventListener('scroll', queueRevealSweep, {passive:true});
+window.addEventListener('resize', queueRevealSweep, {passive:true});
+window.addEventListener('click', () => setTimeout(sweepReveal, 60), {passive:true});
+window.addEventListener('hashchange', () => setTimeout(sweepReveal, 80), {passive:true});
+window.addEventListener('orientationchange', () => setTimeout(sweepReveal, 80), {passive:true});
 function animateCounters(scope) {
   if (reduceMotion) return;
   scope.querySelectorAll('.hero-stats b, .dash-stat b').forEach(el => {
@@ -1991,22 +2029,44 @@ function setupPolish() {
     bar.innerHTML = `<div class="marquee-track">${items}${items}</div>`;
     hero.after(bar);
   }
-  // scroll-reveal for sections & cards
-  const targets = app.querySelectorAll('.section, .course-card, .cat-tile, .feature, .note-section, .dash-card, .dash-stat, .auth-perk, .topic-list li, .material-card, .contact-card, .about-step');
+  // Scroll-reveal only small cards/blocks. Never hide a whole .section:
+  // on a phone the All Subjects section is many screens tall, so a
+  // percentage-based observer threshold may never be reached and the
+  // section (including every semester-wise card inside it) stays blank.
+  if (revealObserver) revealObserver.disconnect();
+  revealObserver = null;
+  revealPending.clear();
+  const targets = app.querySelectorAll('.course-card, .cat-tile, .feature, .note-section, .dash-card, .dash-stat, .auth-perk, .topic-list li, .material-card, .contact-card, .about-step');
   if (reduceMotion || !('IntersectionObserver' in window)) {
-    targets.forEach(el=>el.classList.add('revealed'));
+    targets.forEach(el => el.classList.add('revealed'));
   } else {
-    if (revealObserver) revealObserver.disconnect();
     revealObserver = new IntersectionObserver(entries => {
-      entries.forEach((en,i) => {
-        if (en.isIntersecting) {
-          en.target.style.transitionDelay = Math.min(i*45, 270) + 'ms';
-          en.target.classList.add('revealed');
-          revealObserver.unobserve(en.target);
+      let shown = 0;
+      entries.forEach(en => {
+        if (en.isIntersecting || en.intersectionRatio > 0) {
+          revealElement(en.target, Math.min(shown++ * 40, 240));
         }
       });
-    }, {threshold: .06, rootMargin: '0px 0px -24px 0px'});
-    targets.forEach(el => { el.classList.add('reveal'); revealObserver.observe(el); });
+    }, {threshold: 0, rootMargin: '80px 80px 140px 80px'});
+    const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+    targets.forEach(el => {
+      // A block taller than the screen (history, bookmarks, long notes,
+      // related-topic lists) is content, not a decorative card: show it
+      // immediately instead of risking a blank page if observation fails.
+      if (el.getBoundingClientRect().height > vh * 1.2) {
+        el.classList.add('revealed');
+        return;
+      }
+      el.classList.add('reveal');
+      revealPending.add(el);
+      revealObserver.observe(el);
+    });
+    // Reveal what is already on screen now, then keep checking on scroll.
+    // Timers also cover mobile browsers that restore scroll position or
+    // delay observer callbacks after a route/filter change.
+    sweepReveal();
+    setTimeout(sweepReveal, 120);
+    setTimeout(sweepReveal, 700);
   }
   animateCounters(app);
 }
