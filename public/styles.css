@@ -711,3 +711,11 @@ html[data-theme=dark] .profile-dropdown #logoutBtn{color:#fca5a5}
   .maker-card{padding:20px 16px}
 }
 @media (prefers-reduced-motion:reduce){.profile-dropdown{animation:none}}
+
+/* ---- Course Categories: 2 per row on mobile (2026-12-18) ---- */
+@media (max-width:700px){
+  .cat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .cat-tile{padding:16px 8px;gap:7px;font-size:14.5px;line-height:1.25;min-width:0;overflow-wrap:break-word}
+  .cat-tile .cat-ico{width:46px;height:46px;border-radius:13px;font-size:20px;flex:0 0 auto}
+  .cat-tile small{font-size:12.5px;line-height:1.3}
+}
